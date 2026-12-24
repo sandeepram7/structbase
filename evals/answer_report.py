@@ -1,6 +1,6 @@
-"""Compare every saved answer run in tests/answers/*.jsonl -> tests/answer_report.md
+"""Compare every saved answer run in evals/answers/*.jsonl -> evals/answer_report.md
 
-  python tests/answer_report.py
+  python evals/answer_report.py
 
 Two ways to score a citation:
   strict  the cited passage is the exact one in the answer key (book + page + key phrase)
@@ -14,7 +14,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
-sys.path.insert(0, str(PROJECT_DIR / "tests"))
+sys.path.insert(0, str(PROJECT_DIR / "evals"))
 from checker import is_not_found  # noqa: E402
 from eval_retrieval import normalise  # noqa: E402
 
@@ -31,7 +31,7 @@ def cites_key_phrase(result: dict, key: str) -> bool:
 
 
 def main() -> None:
-    tests = json.loads((PROJECT_DIR / "tests/questions.json").read_text(encoding="utf-8"))["questions"]
+    tests = json.loads((PROJECT_DIR / "evals/questions.json").read_text(encoding="utf-8"))["questions"]
     key_by_question = {test["q"]: test["key"] for test in tests}
     report = [
         "# Answer test results",
@@ -44,7 +44,7 @@ def main() -> None:
         "|---|---|---|---|---|---|---|---|---|---|",
     ]
     misses = []
-    for run_file in sorted((PROJECT_DIR / "tests/answers").glob("*.jsonl")):
+    for run_file in sorted((PROJECT_DIR / "evals/answers").glob("*.jsonl")):
         with open(run_file, encoding="utf-8") as file:
             results = [json.loads(line) for line in file]
         summary = results.pop()["summary"]
@@ -74,7 +74,7 @@ def main() -> None:
         "|---|---|---|",
         *misses,
     ]
-    (PROJECT_DIR / "tests/answer_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/answer_report.md").write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report))
 
 

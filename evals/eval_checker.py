@@ -1,6 +1,6 @@
-"""Run the answer checker over every saved answer (no LLM needed) -> tests/checker_report.md
+"""Run the answer checker over every saved answer (no LLM needed) -> evals/checker_report.md
 
-  python tests/eval_checker.py
+  python evals/eval_checker.py
 
 For each answer it records what the checker decided. The interesting rows are the ones it did not
 pass as verified: each is listed with the flagged number, so a person can judge whether the checker
@@ -42,7 +42,7 @@ def main() -> None:
         "|---|---|---|---|---|",
     ]
     details = []
-    for run_file in sorted((PROJECT_DIR / "tests/answers").rglob("*.jsonl")):
+    for run_file in sorted((PROJECT_DIR / "evals/answers").rglob("*.jsonl")):
         run_name = f"{run_file.parent.name}/{run_file.stem}"
         with open(run_file, encoding="utf-8") as file:
             results = [json.loads(line) for line in file][:-1]  # the last line is the run summary
@@ -64,7 +64,7 @@ def main() -> None:
         "|---|---|---|---|---|",
         *details,
     ]
-    (PROJECT_DIR / "tests/checker_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/checker_report.md").write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report))
 
 

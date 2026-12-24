@@ -1,7 +1,7 @@
 # Style settings for ruff (formatter and linter): uv tool run ruff format . && uv tool run ruff check .
 [tool.ruff]
 line-length = 120
-extend-exclude = ["envs", "ocr_test", "deploy/speedtest"]
+extend-exclude = ["envs", "experiments"]
 
 [tool.ruff.lint]
 # pycodestyle, pyflakes (unused imports and names), bugbear, pyupgrade, simplify, naming

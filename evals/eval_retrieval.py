@@ -1,6 +1,6 @@
-"""Measure retrieval on tests/questions.json.
+"""Measure retrieval on evals/questions.json.
 
-  python tests/eval_retrieval.py      (about 2 minutes; writes tests/retrieval_report.md)
+  python evals/eval_retrieval.py      (about 2 minutes; writes evals/retrieval_report.md)
 
 For each question we look at the top 10 results and find the rank of the first correct one
 (right book, right page, contains the key phrase). Reported:
@@ -40,7 +40,7 @@ def is_correct(result: dict, test: dict) -> bool:
 
 
 def main() -> None:
-    tests = json.loads((PROJECT_DIR / "tests/questions.json").read_text(encoding="utf-8"))["questions"]
+    tests = json.loads((PROJECT_DIR / "evals/questions.json").read_text(encoding="utf-8"))["questions"]
     index = SearchIndex()
 
     # 1. the answer key itself must be right: every key phrase must exist on its listed pages
@@ -100,7 +100,7 @@ def main() -> None:
     ]
     for question, ranks in rank_by_question.items():
         report.append(f"| {question} | " + " | ".join(str(ranks[setup] or "-") for setup in SETUPS) + " |")
-    (PROJECT_DIR / "tests/retrieval_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/retrieval_report.md").write_text("\n".join(report), encoding="utf-8")
     print("\n".join(report[: 6 + len(SETUPS) * len(STYLE_ORDER)]))
 
 

@@ -9,11 +9,10 @@ ocr_out/
 parsed/units.jsonl
 index/
 cache/
-ocr_test/*.png
+experiments/ocr_comparison/*.png
 
 # Audit records of real questions asked on the site
 logs/
 
-# Fabrik's brief and local run logs
+# Fabrik's brief
 RAG+LLM pipeline.docx
-ocr_all.out

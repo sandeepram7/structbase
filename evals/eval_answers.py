@@ -1,13 +1,13 @@
-"""Measure the answering step on tests/questions.json.
+"""Measure the answering step on evals/questions.json.
 
-  python tests/eval_answers.py MODEL              all 45 book questions + 10 out-of-book, graphics card
-  python tests/eval_answers.py MODEL --cpu 2      CPU only with 2 cores, every 8th question (timing)
+  python evals/eval_answers.py MODEL              all 45 book questions + 10 out-of-book, graphics card
+  python evals/eval_answers.py MODEL --cpu 2      CPU only with 2 cores, every 8th question (timing)
 
 Scored per answer:
   cites right          the answer cites [n] and passage n is the correct one (same rule as eval_retrieval)
   wrongly refused      said NOT FOUND although the answer was in the 5 passages
   refused out-of-book  said NOT FOUND for a question the books cannot answer (want 100%)
-Every answer is saved to tests/answers/MODEL_DEVICE.jsonl so it can be read by hand."""
+Every answer is saved to evals/answers/MODEL_DEVICE.jsonl so it can be read by hand."""
 
 import argparse
 import json
@@ -18,7 +18,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
-sys.path.insert(0, str(PROJECT_DIR / "tests"))
+sys.path.insert(0, str(PROJECT_DIR / "evals"))
 from answer_writer import AnswerWriter  # noqa: E402
 from eval_retrieval import is_correct  # noqa: E402
 from pipeline import AnswerPipeline  # noqa: E402
@@ -53,7 +53,7 @@ def main() -> None:
     parser.add_argument("--cpu", type=int, metavar="CORES")
     args = parser.parse_args()
 
-    data = json.loads((PROJECT_DIR / "tests/questions.json").read_text(encoding="utf-8"))
+    data = json.loads((PROJECT_DIR / "evals/questions.json").read_text(encoding="utf-8"))
     book_questions = data["questions"]
     out_of_book_questions = data["not_in_books"] + data.get("near_topic_not_in_books", [])
     if args.cpu:  # a CPU is slow: a spread of questions is enough to time it
@@ -78,7 +78,7 @@ def main() -> None:
         print(f"{mark}{result['timing']['total_s']:5.1f}s  {question[:70]}  [{result['status']}]", flush=True)
 
     summary = summarise(args.model, f"cpu{args.cpu}" if args.cpu else "gpu", results)
-    answers_dir = PROJECT_DIR / "tests/answers"
+    answers_dir = PROJECT_DIR / "evals/answers"
     answers_dir.mkdir(exist_ok=True)
     with open(answers_dir / f"{args.model.replace(':', '_')}_{summary['device']}.jsonl", "w", encoding="utf-8") as file:
         for result in results:
