@@ -100,7 +100,7 @@ def main() -> None:
     ]
     for question, ranks in rank_by_question.items():
         report.append(f"| {question} | " + " | ".join(str(ranks[setup] or "-") for setup in SETUPS) + " |")
-    (PROJECT_DIR / "evals/retrieval_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/retrieval_report.md").write_text("\n".join(report), encoding="utf-8", newline="\n")
     print("\n".join(report[: 6 + len(SETUPS) * len(STYLE_ORDER)]))
 
 

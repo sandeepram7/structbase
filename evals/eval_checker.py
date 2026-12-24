@@ -64,7 +64,7 @@ def main() -> None:
         "|---|---|---|---|---|",
         *details,
     ]
-    (PROJECT_DIR / "evals/checker_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/checker_report.md").write_text("\n".join(report), encoding="utf-8", newline="\n")
     print("\n".join(report))
 
 

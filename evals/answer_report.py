@@ -74,7 +74,7 @@ def main() -> None:
         "|---|---|---|",
         *misses,
     ]
-    (PROJECT_DIR / "evals/answer_report.md").write_text("\n".join(report), encoding="utf-8")
+    (PROJECT_DIR / "evals/answer_report.md").write_text("\n".join(report), encoding="utf-8", newline="\n")
     print("\n".join(report))
 
 
