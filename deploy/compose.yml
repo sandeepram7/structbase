@@ -1,7 +1,8 @@
 # Three containers. Only Caddy can reach the internet (it needs it for the HTTPS certificate).
 # The app and the LLM sit on "private", a network with no route out: neither can fetch anything online.
-#   mkdir -p ~/fabrik/cache   (mount point for page images: the code folder itself is read-only)
-#   cd ~/fabrik/deploy && DOMAIN=1-2-3-4.sslip.io docker compose up -d --build
+# Start it with:  sh ~/fabrik/deploy/up.sh
+# up.sh works out the sslip.io name from the server's IP, and creates ~/fabrik/cache and ~/fabrik/logs:
+# the code folder is mounted read-only, so the two things the app writes need their own mount points.
 services:
   caddy:
     image: caddy:2
@@ -19,7 +20,8 @@ services:
       OLLAMA_URL: http://ollama:11434
     volumes:
       - ..:/app:ro                        # code, index and PDFs, read-only
-      - pages:/app/cache                  # drawn page images, the only thing the app writes
+      - pages:/app/cache                  # drawn page images
+      - audit:/app/logs                   # the audit log: one record per answer
     networks: [private]
     depends_on: [ollama]
     restart: unless-stopped
@@ -42,3 +44,4 @@ networks:
 volumes:
   caddy_data: {}
   pages: {}
+  audit: {}

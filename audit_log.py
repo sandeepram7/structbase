@@ -1,0 +1,57 @@
+"""Keeps a record of every answer the web app gives: one JSON object per line in logs/audit.jsonl.
+
+A record holds everything needed to explain an answer later: the question, which search found each
+passage and at what rank, the LLM's raw words, the first attempt if the checker made it retry, the
+checker's verdict and any citation it added, the models used and the timings. The page shows each
+answer's record id, so "how did it produce this?" can always be traced back."""
+
+import json
+import threading
+import uuid
+from datetime import datetime, UTC
+from pathlib import Path
+
+PASSAGE_FIELDS = ("id", "book", "clause", "title", "pdf_pages", "printed_pages", "score", "found_by")
+
+
+class AuditLog:
+    def __init__(self, path: Path, embedding_model: str):
+        self.path = path
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.embedding_model = embedding_model
+        self.lock = threading.Lock()  # two answers finishing together must not interleave their lines
+
+    def record(self, result: dict) -> str:
+        """Appends one answer and returns its record id."""
+        record_id = uuid.uuid4().hex[:12]
+        entry = {
+            "record_id": record_id,
+            "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "question": result["question"],
+            "answer_shown": result["answer"],
+            "checker_status": result["status"],
+            "cited": result["cited"],
+            "checker_flags": result["flags"],
+            "citations_added_by_checker": result["moves"],
+            "raw_llm_answer": result["raw_answer"],
+            "first_attempt": result["first_attempt"],
+            "passages": [{field: passage.get(field) for field in PASSAGE_FIELDS} for passage in result["sources"]],
+            "answer_model": result["model"],
+            "embedding_model": self.embedding_model,
+            "timing": result["timing"],
+        }
+        line = json.dumps(entry, ensure_ascii=False)
+        with self.lock, open(self.path, "a", encoding="utf-8") as file:
+            file.write(line + "\n")
+        return record_id
+
+    def find(self, record_id: str) -> dict | None:
+        """One record by its id, or None."""
+        if not self.path.exists():
+            return None
+        with open(self.path, encoding="utf-8") as file:
+            for line in file:
+                entry = json.loads(line)
+                if entry["record_id"] == record_id:
+                    return entry
+        return None

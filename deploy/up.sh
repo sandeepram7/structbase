@@ -3,7 +3,7 @@
 # sslip.io name is just that IP with dashes, so the domain is worked out fresh each time.
 set -e
 cd "$(dirname "$0")"
-mkdir -p ../cache
+mkdir -p ../cache ../logs
 export DOMAIN="$(curl -s -4 ifconfig.me | tr . -).sslip.io"
 docker compose up -d --build
 echo "Site: https://$DOMAIN"

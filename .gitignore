@@ -11,6 +11,9 @@ index/
 cache/
 ocr_test/*.png
 
+# Audit records of real questions asked on the site
+logs/
+
 # Fabrik's brief and local run logs
 RAG+LLM pipeline.docx
 ocr_all.out

@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from answer_writer import make_passage_label
+from audit_log import AuditLog
 from config_loader import PROJECT_DIR, load_config
 from page_renderer import PageRenderer
 from pipeline import AnswerPipeline
@@ -33,6 +34,7 @@ renderer = PageRenderer(
     width_px=CONFIG["page_image_width_px"],
     jpeg_quality=CONFIG["page_image_jpeg_quality"],
 )
+audit_log = AuditLog(PROJECT_DIR / "logs" / "audit.jsonl", CONFIG["embedding_model"])
 app = FastAPI(title="Railway civil engineering books: ask a question")
 
 
@@ -72,6 +74,7 @@ class AnswerResponse(BaseModel):
     cited: list[int]
     timing: dict
     sources: list[Passage]
+    record_id: str
 
 
 @app.post("/api/search")
@@ -86,7 +89,8 @@ def answer(question: Question) -> AnswerResponse:
         result = pipeline.answer(question.q)
     except OSError as error:  # Ollama is down or timed out
         raise HTTPException(503, f"The language model is not reachable: {error}") from error
-    logger.info("answered in %.1f s, %s: %s", result["timing"]["total_s"], result["status"], question.q)
+    record_id = audit_log.record(result)
+    logger.info("answered in %.1f s, %s, record %s", result["timing"]["total_s"], result["status"], record_id)
     return AnswerResponse(
         answer=result["answer"],
         status=result["status"],
@@ -95,7 +99,18 @@ def answer(question: Question) -> AnswerResponse:
         cited=result["cited"],
         timing=result["timing"],
         sources=[Passage.from_search_result(passage) for passage in result["sources"]],
+        record_id=record_id,
     )
+
+
+@app.get("/api/record/{record_id}")
+def audit_record(record_id: str) -> dict:
+    """The full audit trail of one answer: passages and their search ranks, the raw LLM answer,
+    the checker's verdict and the timings."""
+    entry = audit_log.find(record_id)
+    if entry is None:
+        raise HTTPException(404)
+    return entry
 
 
 @app.get("/page/{book}/{page}")

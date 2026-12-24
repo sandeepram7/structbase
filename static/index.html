@@ -147,7 +147,13 @@ function answerText(text) {
 }
 
 function renderAnswer(r) {
-  const box = $("answerBox"), took = el("div", "note", `Answered in ${Math.round(r.timing.total_s)} s.`);
+  const box = $("answerBox");
+  // Every answer is kept in the audit log; its record shows how the answer was produced
+  const record = el("a", "", r.record_id);
+  record.href = `/api/record/${r.record_id}`;
+  record.target = "_blank";
+  const took = el("div", "note", `Answered in ${Math.round(r.timing.total_s)} s. Audit record: `);
+  took.append(record);
   if (r.status === "not_found") {
     box.replaceChildren(el("div", "status warn", "The books do not answer this question."),
       el("div", "", "Nothing in the five closest passages answers it, so no answer is given. They are folded below in case they help."), took);
