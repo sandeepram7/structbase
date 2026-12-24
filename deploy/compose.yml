@@ -1,6 +1,7 @@
 # Three containers. Only Caddy can reach the internet (it needs it for the HTTPS certificate).
 # The app and the LLM sit on "private", a network with no route out: neither can fetch anything online.
-# Start it with:  sh ~/fabrik/deploy/up.sh
+# Fresh VM, from the laptop:  sh deploy/push_to_vm.sh ubuntu@IP   (copies everything, installs, starts)
+# After the VM restarts:      sh ~/fabrik/deploy/up.sh
 # up.sh works out the sslip.io name from the server's IP, and creates ~/fabrik/cache and ~/fabrik/logs:
 # the code folder is mounted read-only, so the two things the app writes need their own mount points.
 services:
