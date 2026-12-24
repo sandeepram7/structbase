@@ -186,7 +186,7 @@ class SearchIndex:
         Fusion alone lets two lukewarm agreements beat one confident pick: meaning search ranks the
         kg/lb table first but keyword search misses it ("lb", not "pounds"), while keyword search
         alone finds brand names like "Snowcem" that meaning search does not know.
-        Measured in tests/eval_retrieval.py."""
+        Measured in evals/eval_retrieval.py."""
         first_choices = [ranked_ids[method][0] for method in ("meaning", "keyword") if ranked_ids.get(method)]
         missing = []
         for unit_id in first_choices:

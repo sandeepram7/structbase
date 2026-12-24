@@ -3,7 +3,7 @@ Needs the index and Ollama running (for meaning search).
 
   python tests/test_search.py
 
-The full measurement with 45 questions is tests/eval_retrieval.py."""
+The full measurement with 45 questions is evals/eval_retrieval.py."""
 
 import sys
 from pathlib import Path
