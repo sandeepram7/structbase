@@ -19,3 +19,6 @@ RAG+LLM pipeline.docx
 
 # Local notes
 BUILD_GUIDE.md
+
+# Console output of local runs
+*.log
