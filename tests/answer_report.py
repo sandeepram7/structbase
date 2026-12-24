@@ -1,45 +1,82 @@
 """Compare every saved answer run in tests/answers/*.jsonl -> tests/answer_report.md
 
+  python tests/answer_report.py
+
 Two ways to score a citation:
   strict  the cited passage is the exact one in the answer key (book + page + key phrase)
   fair    the cited passage contains the key phrase, whatever its page: the books repeat facts
           in neighbouring clauses, and citing either is a correct reference for an engineer"""
-import json, re, sqlite3, statistics
+
+import json
+import sqlite3
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from answer import is_not_found  # noqa: E402
+PROJECT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_DIR))
+sys.path.insert(0, str(PROJECT_DIR / "tests"))
+from checker import is_not_found  # noqa: E402
+from eval_retrieval import normalise  # noqa: E402
 
-ROOT = Path(__file__).resolve().parent.parent
-db = sqlite3.connect(ROOT / "index/units.db")
-keys = {t["q"]: t for t in json.loads((ROOT / "tests/questions.json").read_text(encoding="utf-8"))["questions"]}
-norm = lambda s: re.sub(r"\s+", " ", s.lower())
-text = lambda uid: json.loads(db.execute("select json from units where id=?", (uid,)).fetchone()[0])["text"]
+db = sqlite3.connect(PROJECT_DIR / "index/units.db")
 
-out = ["# Answer test results", "",
-       "Each model answered from the same top 5 passages. strict = cited the exact passage in the answer key. "
-       "fair = cited a passage that contains the answer. Times are per answer; CPU runs use every 8th question.", "",
-       "| Model | Device | Questions | Cites right (strict) | Cites right (fair) | Wrongly said not found | Refused out-of-book | Median time | Slowest | Median answer length (tokens) |",
-       "|---|---|---|---|---|---|---|---|---|---|"]
-misses = []
-for f in sorted((ROOT / "tests/answers").glob("*.jsonl")):
-    rows = [json.loads(l) for l in open(f, encoding="utf-8")]
-    s = rows.pop()["summary"]
-    for r in rows:  # re-judge with the current rule, so older runs are scored the same way
-        r["not_found"] = is_not_found(r["answer"], r["cited"])
-    inb = [r for r in rows if not r.get("out_of_book")]
-    outb = [r for r in rows if r.get("out_of_book")]
-    refused_in = sum(r["not_found"] and r["in_top5"] for r in inb)
-    refused_out = sum(r["not_found"] for r in outb)
-    fair = [r for r in inb if r["cites_right"] or any(
-        norm(keys[r["question"]]["key"]) in norm(text(r["sources"][n - 1]["id"])) for n in r["cited"])]
-    out.append(f"| {s['model']} | {s['device']} | {len(inb)} | {s['cites_right']} | {len(fair)}/{len(inb)} | "
-               f"{refused_in}/{len(inb)} | {refused_out}/{len(outb)} | {s['median_s']:.1f}s | {s['max_s']:.1f}s | "
-               f"{s['median_answer_tokens']:.0f} |")
-    if s["device"] == "gpu":
-        misses += [f"| {s['model']} | {r['question']} | {'said not found' if r['not_found'] else 'cited ' + str(r['cited'])} |"
-                   for r in inb if r not in fair]
-out += ["", "## Real misses (GPU runs, fair scoring)", "", "| Model | Question | What it did |", "|---|---|---|", *misses]
-(ROOT / "tests/answer_report.md").write_text("\n".join(out), encoding="utf-8")
-print("\n".join(out))
+
+def unit_text(unit_id: str) -> str:
+    row = db.execute("select json from units where id=?", (unit_id,)).fetchone()
+    return json.loads(row[0])["text"]
+
+
+def cites_key_phrase(result: dict, key: str) -> bool:
+    return any(normalise(key) in normalise(unit_text(result["sources"][n - 1]["id"])) for n in result["cited"])
+
+
+def main() -> None:
+    tests = json.loads((PROJECT_DIR / "tests/questions.json").read_text(encoding="utf-8"))["questions"]
+    key_by_question = {test["q"]: test["key"] for test in tests}
+    report = [
+        "# Answer test results",
+        "",
+        "Each model answered from the same top 5 passages. strict = cited the exact passage in the answer key. "
+        "fair = cited a passage that contains the answer. Times are per answer; CPU runs use every 8th question.",
+        "",
+        "| Model | Device | Questions | Cites right (strict) | Cites right (fair) | Wrongly said not found "
+        "| Refused out-of-book | Median time | Slowest | Median answer length (tokens) |",
+        "|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    misses = []
+    for run_file in sorted((PROJECT_DIR / "tests/answers").glob("*.jsonl")):
+        with open(run_file, encoding="utf-8") as file:
+            results = [json.loads(line) for line in file]
+        summary = results.pop()["summary"]
+        for result in results:  # re-judge with the current rule, so older runs are scored the same way
+            result["not_found"] = is_not_found(result["answer"], result["cited"])
+        in_book = [r for r in results if not r.get("out_of_book")]
+        out_of_book = [r for r in results if r.get("out_of_book")]
+        refused_in_book = sum(r["not_found"] and r["in_top5"] for r in in_book)
+        refused_out_of_book = sum(r["not_found"] for r in out_of_book)
+        fair = [r for r in in_book if r["cites_right"] or cites_key_phrase(r, key_by_question[r["question"]])]
+        report.append(
+            f"| {summary['model']} | {summary['device']} | {len(in_book)} | {summary['cites_right']} | "
+            f"{len(fair)}/{len(in_book)} | {refused_in_book}/{len(in_book)} | "
+            f"{refused_out_of_book}/{len(out_of_book)} | "
+            f"{summary['median_s']:.1f}s | {summary['max_s']:.1f}s | {summary['median_answer_tokens']:.0f} |"
+        )
+        if summary["device"] == "gpu":
+            for result in in_book:
+                if result not in fair:
+                    what = "said not found" if result["not_found"] else f"cited {result['cited']}"
+                    misses.append(f"| {summary['model']} | {result['question']} | {what} |")
+    report += [
+        "",
+        "## Real misses (GPU runs, fair scoring)",
+        "",
+        "| Model | Question | What it did |",
+        "|---|---|---|",
+        *misses,
+    ]
+    (PROJECT_DIR / "tests/answer_report.md").write_text("\n".join(report), encoding="utf-8")
+    print("\n".join(report))
+
+
+if __name__ == "__main__":
+    main()

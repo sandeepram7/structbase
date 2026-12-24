@@ -1,0 +1,39 @@
+{
+  "ollama_url": "http://localhost:11434",
+  "embedding_model": "qwen3-embedding:0.6b",
+  "answer_model": "qwen3:4b-instruct",
+  "query_instruction": "Instruct: Given a question about civil engineering codes and practice, retrieve the passage that answers it\nQuery: ",
+
+  "passages_per_answer": 5,
+  "candidates_per_search_method": 50,
+  "max_exact_matches": 20,
+  "rrf_k": 60,
+  "exact_match_bonus": 1.0,
+  "embedding_batch_size": 64,
+
+  "context_window_tokens": 16384,
+  "tokens_kept_for_answer": 1024,
+  "fewest_chars_per_token": 2.4,
+  "llm_timeout_seconds": 900,
+
+  "question_min_chars": 3,
+  "question_max_chars": 500,
+  "page_image_width_px": 1000,
+  "page_image_jpeg_quality": 65,
+
+  "max_clause_chars": 2000,
+  "ocr_pages_per_batch": 50,
+
+  "_notes": {
+    "ollama_url": "Overridden by the OLLAMA_URL environment variable inside Docker (http://ollama:11434).",
+    "query_instruction": "Qwen3 embedding expects an instruction on the question side only, not on the passages.",
+    "passages_per_answer": "The LLM reads this many passages. Retrieval is measured on whether the right one is in this top 5.",
+    "rrf_k": "Standard reciprocal rank fusion constant: it softens the gap between rank 1 and rank 2.",
+    "exact_match_bonus": "A clause or table named in the question gets this head start, so it is never outranked.",
+    "context_window_tokens": "Must hold the biggest possible prompt: the 5 largest units (about 29k chars) at 2.46 chars per token, the densest measured, is about 12k tokens. Too small and Ollama silently drops the start of the prompt, where the rules are.",
+    "fewest_chars_per_token": "Used to refuse a prompt that might not fit the window, before sending it.",
+    "page_image_width_px": "Small print in tables stays readable at this width; a page is about 270 KB.",
+    "max_clause_chars": "About 500 tokens: one unit is one embedding, so a 27 page appendix must be split.",
+    "ocr_pages_per_batch": "Each batch is saved as soon as it is done, so a crash loses at most one batch."
+  }
+}

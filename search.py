@@ -1,150 +1,202 @@
-"""Hybrid search over parsed/units.jsonl.
+"""Hybrid search over the parsed units: exact lookup + keyword search + meaning search.
 
-  build:  python search.py build    -> index/units.db (SQLite FTS5) + index/emb.npy (vectors)
-  check:  python search.py          -> runs known questions, asserts the right clause comes back
+  python search.py build      builds index/units.db (SQLite full text search) and index/emb.npy (vectors)
 
 Three ways to find a unit, merged with reciprocal rank fusion (RRF):
-  exact   clause / table / figure numbers and IS codes named in the question
-  keyword BM25 over the unit text (SQLite FTS5, built into Python)
-  meaning cosine similarity of qwen3-embedding vectors (served by Ollama, offline)
-Every hit records which method found it and at what rank: that is the audit trail."""
-import json, os, re, sqlite3, sys, urllib.request
-from pathlib import Path
+  exact    clause, table and figure numbers and IS codes named in the question
+  keyword  BM25 over the unit text (SQLite FTS5, built into Python)
+  meaning  cosine similarity of qwen3-embedding vectors (served by Ollama, offline)
+Every result records which method found it and at what rank: that is the audit trail."""
+
+import json
+import logging
+import re
+import sqlite3
+import sys
 
 import numpy as np
 
-ROOT = Path(__file__).parent
-IDX = ROOT / "index"
-OLLAMA = os.environ.get("OLLAMA_URL", "http://localhost:11434")
-EMBED_MODEL = "qwen3-embedding:0.6b"
-# Qwen3 embedding expects an instruction on the query side only
-QUERY_PREFIX = "Instruct: Given a question about civil engineering codes and practice, retrieve the passage that answers it\nQuery: "
-RRF_K = 60  # standard RRF constant: dampens the gap between rank 1 and rank 2
+from config_loader import PROJECT_DIR, load_config
+from ollama_client import OllamaClient
 
-# A clause number is named after "clause"/"section"/"para", or has 2+ dots (3.9.7). A bare "4.8" is
-# far more often a size or value ("72 x 72 x 4.8 mm") than a clause, and exact hits jump to rank 1.
-CLAUSE_NO = re.compile(r"(?:\b(?:clause|cl\.|section|sec\.|para(?:graph)?)\s*(\d{1,2}(?:\.\d{1,3}){1,5})\b)"
-                       r"|(?<![\d.])(\d{1,2}(?:\.\d{1,3}){2,5})\b(?![\d.]*\s*(?:mm|cm|m|kg|kn|n|mpa)\b)", re.I)
-TABLE_NO = re.compile(r"Table\s+(\d{1,2}\.\d{1,3})", re.I)
-FIG_NO = re.compile(r"Fig(?:ure|\.)?\s+(\d{1,2}\.\d{1,3})", re.I)
-IS_CODE = re.compile(r"\bIS\s*[:\-]?\s*(\d{3,5})", re.I)
+CONFIG = load_config()
+INDEX_DIR = PROJECT_DIR / "index"
+UNITS_FILE = PROJECT_DIR / "parsed" / "units.jsonl"
+SEARCH_METHODS = ("exact", "keyword", "meaning")
+logger = logging.getLogger(__name__)
 
-
-def embed(texts):
-    req = urllib.request.Request(f"{OLLAMA}/api/embed", method="POST",
-                                 data=json.dumps({"model": EMBED_MODEL, "input": texts}).encode(),
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=600) as r:
-        v = np.array(json.load(r)["embeddings"], dtype=np.float32)
-    return v / np.linalg.norm(v, axis=1, keepdims=True)
-
-
-def search_text(u):
-    """What gets indexed: the unit text plus where it sits, so 'retaining wall sliding'
-    can match a clause whose own text never repeats the section name."""
-    where = f"Clause {u['clause']} {u['title']}" if u["clause"] else u["title"]
-    return f"{u['section'] or ''} | {where}\n{u.get('context', '')}\n{u['text']}"
+# A clause number counts only when the question says "clause", "section" or "para" before it, or
+# when it has two or more dots. A bare "4.8" is far more often a size ("72 x 72 x 4.8 mm") than a
+# clause, and an exact match jumps to first place, so a wrong one is costly.
+CLAUSE_NUMBER = re.compile(
+    r"""
+    \b(?:clause|cl\.|section|sec\.|para(?:graph)?) \s* (\d{1,2}(?:\.\d{1,3}){1,5}) \b   # "clause 4.8"
+    |
+    (?<![\d.]) (\d{1,2}(?:\.\d{1,3}){2,5}) \b                # or a bare number with 2+ dots: "3.9.7"
+    (?![\d.]*\s*(?:mm|cm|m|kg|kn|n|mpa)\b)                  # that is not a measurement
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+TABLE_NUMBER = re.compile(r"Table\s+(\d{1,2}\.\d{1,3})", re.IGNORECASE)
+FIGURE_NUMBER = re.compile(r"Fig(?:ure|\.)?\s+(\d{1,2}\.\d{1,3})", re.IGNORECASE)
+IS_CODE = re.compile(r"\bIS\s*[:\-]?\s*(\d{3,5})", re.IGNORECASE)
 
 
-def build():
-    IDX.mkdir(exist_ok=True)
-    units = [json.loads(l) for l in open(ROOT / "parsed/units.jsonl", encoding="utf-8")]
-    db_path = IDX / "units.db"
+def find_clause_numbers(question: str) -> list[str]:
+    """Clause numbers named in a question: "Explain clause 3.9.7" -> ["3.9.7"]."""
+    return [named or bare for named, bare in CLAUSE_NUMBER.findall(question)]
+
+
+def make_search_text(unit: dict) -> str:
+    """What gets indexed: the unit text plus where it sits, so "retaining wall sliding" can match a
+    clause whose own text never repeats the section name."""
+    where = f"Clause {unit['clause']} {unit['title']}" if unit["clause"] else unit["title"]
+    return f"{unit['section'] or ''} | {where}\n{unit.get('context', '')}\n{unit['text']}"
+
+
+def embed_normalised(client: OllamaClient, texts: list[str]) -> np.ndarray:
+    """Unit length vectors, so a dot product is the cosine similarity."""
+    vectors = np.array(client.embed(CONFIG["embedding_model"], texts), dtype=np.float32)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def build_index() -> None:
+    INDEX_DIR.mkdir(exist_ok=True)
+    with open(UNITS_FILE, encoding="utf-8") as file:
+        units = [json.loads(line) for line in file]
+
+    db_path = INDEX_DIR / "units.db"
     db_path.unlink(missing_ok=True)
     db = sqlite3.connect(db_path)
-    db.execute("create table units(rowid integer primary key, id text unique, type text, book text,"
-               " clause text, table_no text, figure_no text, refs text, json text)")
-    db.execute("create virtual table fts using fts5(body, tokenize='porter unicode61')")  # porter: walls ~ wall
-    for i, u in enumerate(units):
-        db.execute("insert into units values(?,?,?,?,?,?,?,?,?)",
-                   (i, u["id"], u["type"], u["book"], u["clause"], u.get("table_no"), u.get("figure_no"),
-                    " ".join(u.get("refs", [])), json.dumps(u, ensure_ascii=False)))
-        db.execute("insert into fts(rowid, body) values(?,?)", (i, search_text(u)))
+    db.execute(
+        "create table units(rowid integer primary key, id text unique, type text, book text,"
+        " clause text, table_no text, figure_no text, refs text, json text)"
+    )
+    # porter stemming: "walls" matches "wall"
+    db.execute("create virtual table fts using fts5(body, tokenize='porter unicode61')")
+    for row_number, unit in enumerate(units):
+        db.execute(
+            "insert into units values(?,?,?,?,?,?,?,?,?)",
+            (
+                row_number,
+                unit["id"],
+                unit["type"],
+                unit["book"],
+                unit["clause"],
+                unit.get("table_no"),
+                unit.get("figure_no"),
+                " ".join(unit.get("refs", [])),
+                json.dumps(unit, ensure_ascii=False),
+            ),
+        )
+        db.execute("insert into fts(rowid, body) values(?,?)", (row_number, make_search_text(unit)))
     db.commit()
 
-    vecs = []
-    for s in range(0, len(units), 64):
-        vecs.append(embed([search_text(u) for u in units[s:s + 64]]))
-        print(f"embedded {min(s + 64, len(units))}/{len(units)}", end="\r", flush=True)
-    np.save(IDX / "emb.npy", np.vstack(vecs))  # row i = units.rowid i
-    print(f"\nindex built: {len(units)} units")
+    client = OllamaClient(CONFIG["ollama_url"], CONFIG["llm_timeout_seconds"])
+    batch_size = CONFIG["embedding_batch_size"]
+    batches = []
+    for start in range(0, len(units), batch_size):
+        texts = [make_search_text(unit) for unit in units[start : start + batch_size]]
+        batches.append(embed_normalised(client, texts))
+        logger.info("embedded %d of %d units", min(start + batch_size, len(units)), len(units))
+    np.save(INDEX_DIR / "emb.npy", np.vstack(batches))  # row i belongs to units.rowid i
+    logger.info("index built: %d units", len(units))
 
 
-class Index:
+class SearchIndex:
     def __init__(self):
-        self.db = sqlite3.connect(IDX / "units.db", check_same_thread=False)
-        self.emb = np.load(IDX / "emb.npy")
+        self.db = sqlite3.connect(INDEX_DIR / "units.db", check_same_thread=False)
+        self.embeddings = np.load(INDEX_DIR / "emb.npy")
+        self.client = OllamaClient(CONFIG["ollama_url"], CONFIG["llm_timeout_seconds"])
 
-    def unit(self, rowid):
-        return json.loads(self.db.execute("select json from units where rowid=?", (rowid,)).fetchone()[0])
+    def get_unit(self, unit_id: int) -> dict:
+        row = self.db.execute("select json from units where rowid=?", (unit_id,)).fetchone()
+        return json.loads(row[0])
 
-    def exact(self, q):
+    def all_units(self) -> list[dict]:
+        return [json.loads(row[0]) for row in self.db.execute("select json from units")]
+
+    def find_exact(self, question: str) -> list[int]:
+        """Units whose clause, table, figure or IS code number the question names."""
         rows = []
-        for n in TABLE_NO.findall(q):
-            rows += self.db.execute("select rowid from units where table_no=?", (n,)).fetchall()
-        for n in FIG_NO.findall(q):
-            rows += self.db.execute("select rowid from units where figure_no=?", (n,)).fetchall()
-        q_wo = TABLE_NO.sub("", FIG_NO.sub("", q))
-        for n in (a or b for a, b in CLAUSE_NO.findall(q_wo)):
-            rows += self.db.execute("select rowid from units where clause=? and type='clause'", (n,)).fetchall()
-        for n in IS_CODE.findall(q):
-            rows += self.db.execute("select rowid from units where refs like ?", (f"%IS%{n}%",)).fetchall()
-        return list(dict.fromkeys(r[0] for r in rows))[:20]
+        for number in TABLE_NUMBER.findall(question):
+            rows += self.db.execute("select rowid from units where table_no=?", (number,)).fetchall()
+        for number in FIGURE_NUMBER.findall(question):
+            rows += self.db.execute("select rowid from units where figure_no=?", (number,)).fetchall()
+        # "Table 1.10" must not also be read as clause 1.10
+        question_without_tables = TABLE_NUMBER.sub("", FIGURE_NUMBER.sub("", question))
+        for number in find_clause_numbers(question_without_tables):
+            rows += self.db.execute("select rowid from units where clause=? and type='clause'", (number,)).fetchall()
+        for number in IS_CODE.findall(question):
+            rows += self.db.execute("select rowid from units where refs like ?", (f"%IS%{number}%",)).fetchall()
+        unique_ids = list(dict.fromkeys(row[0] for row in rows))
+        return unique_ids[: CONFIG["max_exact_matches"]]
 
-    def keyword(self, q, k=50):
-        words = re.findall(r"[A-Za-z0-9]+", q)
+    def find_by_keyword(self, question: str) -> list[int]:
+        words = re.findall(r"[A-Za-z0-9]+", question)
         if not words:
             return []
-        match = " OR ".join(f'"{w}"' for w in words)  # quoted: user text can't inject FTS syntax
-        return [r[0] for r in self.db.execute(
-            "select rowid from fts where fts match ? order by bm25(fts) limit ?", (match, k))]
+        # each word quoted, so text typed by a user cannot inject full text search syntax
+        match = " OR ".join(f'"{word}"' for word in words)
+        rows = self.db.execute(
+            "select rowid from fts where fts match ? order by bm25(fts) limit ?",
+            (match, CONFIG["candidates_per_search_method"]),
+        )
+        return [row[0] for row in rows]
 
-    def meaning(self, q, k=50):
-        scores = self.emb @ embed([QUERY_PREFIX + q])[0]
-        return [int(i) for i in np.argsort(-scores)[:k]]
+    def find_by_meaning(self, question: str) -> list[int]:
+        question_vector = embed_normalised(self.client, [CONFIG["query_instruction"] + question])[0]
+        similarities = self.embeddings @ question_vector
+        best_first = np.argsort(-similarities)[: CONFIG["candidates_per_search_method"]]
+        return [int(unit_id) for unit_id in best_first]
 
-    def search(self, q, k=5, methods=("exact", "keyword", "meaning"), seats=True):
-        ranked = {m: getattr(self, m)(q) for m in methods}  # methods: lets the test switch parts off
-        score, found_by = {}, {}
-        for method, ids in ranked.items():
-            for rank, rid in enumerate(ids, 1):
-                # exact hits get a head start: a named clause/table should never be outranked
-                score[rid] = score.get(rid, 0) + (1.0 if method == "exact" else 0) + 1 / (RRF_K + rank)
-                found_by.setdefault(rid, {})[method] = rank
-        top = sorted(score, key=score.get, reverse=True)[:k]
-        # Seat rule: each method's own first choice always stays in the top k. Fusion alone lets two
-        # lukewarm agreements beat one confident pick: meaning search ranks the kg/lb table 1st but
-        # keyword search misses it ("lb", not "pounds"); keyword search alone finds brand names like
-        # "Snowcem" that meaning search does not know. Measured in tests/eval_retrieval.py.
-        if seats:
-            best = [ranked[m][0] for m in ("meaning", "keyword") if ranked.get(m)]
-            seated = list(dict.fromkeys(b for b in best if b not in top))
-            top = top[:k - len(seated)] + seated
-        return [{**self.unit(r), "score": round(score[r], 4), "found_by": found_by[r]} for r in top]
+    def search(
+        self,
+        question: str,
+        top_k: int | None = None,
+        methods: tuple[str, ...] = SEARCH_METHODS,
+        use_seat_rule: bool = True,
+    ) -> list[dict]:
+        """The top_k units for a question, best first. methods and use_seat_rule exist so the
+        retrieval test can switch parts off and measure what each one adds."""
+        top_k = top_k or CONFIG["passages_per_answer"]
+        finders = {"exact": self.find_exact, "keyword": self.find_by_keyword, "meaning": self.find_by_meaning}
+        ranked_ids = {method: finders[method](question) for method in methods}
 
+        scores, found_by = {}, {}
+        for method, unit_ids in ranked_ids.items():
+            # a clause or table the question names gets a head start, so it is never outranked
+            bonus = CONFIG["exact_match_bonus"] if method == "exact" else 0
+            for rank, unit_id in enumerate(unit_ids, start=1):
+                scores[unit_id] = scores.get(unit_id, 0) + bonus + 1 / (CONFIG["rrf_k"] + rank)
+                found_by.setdefault(unit_id, {})[method] = rank
 
-def check():
-    """Known questions -> the clause/table we read on the real page must be in the top 5."""
-    pick = lambda q: [a or b for a, b in CLAUSE_NO.findall(q)]
-    assert pick("Explain clause 3.9.7") == pick("what does 3.9.7 say") == ["3.9.7"]
-    assert pick("weight of a 72 x 72 x 4.8 mm section") == pick("is 2.5 m enough") == []
-    ix = Index()
-    cases = [
-        ("How is corrected TPI calculated for an air-conditioned building?", ("part1", "1.4.5.1")),
-        ("What is the factor of safety against sliding of a retaining wall foundation?", ("part1", "3.9.6")),
-        ("Table 1.10", ("part1", "1.10")),
-        ("maximum U value for a roof in hot dry zone", ("part1", "1.10")),
-    ]
-    fails = 0
-    for q, (book, want) in cases:
-        hits = ix.search(q, k=5)
-        ok = any(h["book"] == book and want in (h["clause"], h.get("table_no")) for h in hits)
-        fails += not ok
-        print("PASS" if ok else "FAIL", q)
-        for h in hits:
-            print(f"   {h['id']} clause={h['clause']} table={h.get('table_no')} {h['found_by']} {h['title'][:60]}")
-    assert not fails, f"{fails} retrieval checks failed"
+        top_ids = sorted(scores, key=scores.get, reverse=True)[:top_k]
+        if use_seat_rule:
+            top_ids = self._apply_seat_rule(top_ids, ranked_ids, top_k)
+        return [
+            {**self.get_unit(unit_id), "score": round(scores[unit_id], 4), "found_by": found_by[unit_id]}
+            for unit_id in top_ids
+        ]
+
+    @staticmethod
+    def _apply_seat_rule(top_ids: list[int], ranked_ids: dict, top_k: int) -> list[int]:
+        """Each method's own first choice always stays in the top k.
+
+        Fusion alone lets two lukewarm agreements beat one confident pick: meaning search ranks the
+        kg/lb table first but keyword search misses it ("lb", not "pounds"), while keyword search
+        alone finds brand names like "Snowcem" that meaning search does not know.
+        Measured in tests/eval_retrieval.py."""
+        first_choices = [ranked_ids[method][0] for method in ("meaning", "keyword") if ranked_ids.get(method)]
+        missing = []
+        for unit_id in first_choices:
+            if unit_id not in top_ids and unit_id not in missing:
+                missing.append(unit_id)
+        return top_ids[: top_k - len(missing)] + missing
 
 
 if __name__ == "__main__":
-    build() if sys.argv[1:] == ["build"] else check()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    if sys.argv[1:] != ["build"]:
+        sys.exit("usage: python search.py build")
+    build_index()

@@ -1,212 +1,331 @@
-"""Turn Docling OCR chunks into search units: clauses, tables, figure captions.
+"""Turns Docling's OCR output into search units: clauses, tables and figure captions.
 
-Input : ocr_out/partN/pXXXX-YYYY.json (from ocr_all.py)
-Output: parsed/units.jsonl   one JSON object per unit
-        parsed/stats.txt     counts + weak spots (for the README)
+  python parse.py      (about 25 seconds; needs the docling environment)
 
-Every unit carries book, clause number, PDF page(s), printed page(s), and highlight
-boxes as fractions of the page (x0, y0, x1, y1 from the top-left), so the UI can draw
-them on a page image of any size."""
-import json, re
+Input : ocr_out/partN/pXXXX-YYYY.json  (from ocr_all.py)
+Output: parsed/units.jsonl              one JSON object per unit
+        parsed/stats.txt                counts and weak spots, for the README
+
+Every unit carries its book, clause number, PDF page(s), printed page(s), and highlight boxes as
+fractions of the page (x0, y0, x1, y1 from the top left), so the web page can draw them on a page
+image of any size."""
+
+import json
+import logging
+import re
 from collections import Counter
-from pathlib import Path
 
 from docling_core.types.doc import DoclingDocument
 
-ROOT = Path(__file__).parent
-OCR, OUT = ROOT / "ocr_out", ROOT / "parsed"
-MAX_CHARS = 2000  # ~500 tokens: one unit = one embedding, so a 27-page appendix must be split
+from config_loader import PROJECT_DIR, load_config
 
-# "1.4.5.1 Correction..." but not "1.25 cm plaster": a capital letter or "(" must follow the number
-CLAUSE = re.compile(r"^\W{0,2}(\d{1,2}(?:\.\d{1,3}){1,5})\.?\s+([A-Z(].*)", re.S)
-APPENDIX = re.compile(r"^\W{0,2}(Appendix\s+\d+(?:\.\d+)*(?:/\d+)?)\s*(.*)", re.S | re.I)
-CHAPTER = re.compile(r"Ch\W{0,3}(\d{1,2})\s*:\s*(.+?)\W*$")
-TABLE_NO = re.compile(r"Table\s+(\d{1,2}\.\d{1,3})", re.I)
-FIG_NO = re.compile(r"Fig(?:ure|\.)?\s+(\d{1,2}\.\d{1,3})", re.I)
+CONFIG = load_config()
+OCR_DIR = PROJECT_DIR / "ocr_out"
+OUTPUT_DIR = PROJECT_DIR / "parsed"
+BOOKS = ("part1", "part2", "part3")
+logger = logging.getLogger(__name__)
+
+# "1.4.5.1 Correction factors..." but not "1.25 cm plaster": a capital letter or "(" must follow the number
+CLAUSE_START = re.compile(r"^\W{0,2}(\d{1,2}(?:\.\d{1,3}){1,5})\.?\s+([A-Z(].*)", re.DOTALL)
+APPENDIX_START = re.compile(r"^\W{0,2}(Appendix\s+\d+(?:\.\d+)*(?:/\d+)?)\s*(.*)", re.DOTALL | re.IGNORECASE)
+CHAPTER_HEADER = re.compile(r"Ch\W{0,3}(\d{1,2})\s*:\s*(.+?)\W*$")
+# Some headers were scanned badly ("I.'inl n uil non ngs"): only a real section name is accepted
+SECTION_HEADER = re.compile(r"\W{0,2}\d{1,2}\.\d{1,2}\s+[A-Z]")
+TABLE_NUMBER = re.compile(r"Table\s+(\d{1,2}\.\d{1,3})", re.IGNORECASE)
+FIGURE_NUMBER = re.compile(r"Fig(?:ure|\.)?\s+(\d{1,2}\.\d{1,3})", re.IGNORECASE)
 IS_CODE = re.compile(r"\bIS\s*[:\-]?\s*\d{3,5}(?:\s*\(\s*Part\s*[\w.]+\s*\))?")
 
 
-def box(doc, prov):
-    """Docling bbox (PDF points) -> fractions of the page, top-left origin."""
-    size = doc.pages[prov.page_no].size
-    b = prov.bbox.to_top_left_origin(page_height=size.height)
-    return {"page": prov.page_no, "x0": round(b.l / size.width, 4), "y0": round(b.t / size.height, 4),
-            "x1": round(b.r / size.width, 4), "y1": round(b.b / size.height, 4)}
+def page_box(doc: DoclingDocument, provenance) -> dict:
+    """Docling's box in PDF points -> fractions of the page, measured from the top left."""
+    size = doc.pages[provenance.page_no].size
+    box = provenance.bbox.to_top_left_origin(page_height=size.height)
+    return {
+        "page": provenance.page_no,
+        "x0": round(box.l / size.width, 4),
+        "y0": round(box.t / size.height, 4),
+        "x1": round(box.r / size.width, 4),
+        "y1": round(box.b / size.height, 4),
+    }
 
 
-def refs(text):
-    """References a unit makes: IS codes, tables, figures. Kept for the audit trail."""
-    return sorted({re.sub(r"\s+", " ", m) for m in IS_CODE.findall(text)}
-                  | {f"Table {n}" for n in TABLE_NO.findall(text)}
-                  | {f"Figure {n}" for n in FIG_NO.findall(text)})
+def find_references(text: str) -> list[str]:
+    """The IS codes, tables and figures a unit mentions, kept for the audit trail."""
+    is_codes = {re.sub(r"\s+", " ", code) for code in IS_CODE.findall(text)}
+    tables = {f"Table {number}" for number in TABLE_NUMBER.findall(text)}
+    figures = {f"Figure {number}" for number in FIGURE_NUMBER.findall(text)}
+    return sorted(is_codes | tables | figures)
 
 
-def new_unit(kind, book, uid, **kw):
-    return {"id": f"{book}-{kind[0]}{uid:05d}", "type": kind, "book": book, "clause": None,
-            "title": "", "text": "", "chapter": None, "section": None,
-            "pdf_pages": [], "printed_pages": [], "boxes": [], **kw}
+def number_in(pattern: re.Pattern, text: str) -> str | None:
+    match = pattern.search(text)
+    return match.group(1) if match else None
 
 
-def add_prov(unit, doc, item):
-    for p in item.prov:
-        unit["boxes"].append(box(doc, p))
-        if p.page_no not in unit["pdf_pages"]:
-            unit["pdf_pages"].append(p.page_no)
+def make_unit(kind: str, book: str, unit_number: int, **fields) -> dict:
+    return {
+        "id": f"{book}-{kind[0]}{unit_number:05d}",
+        "type": kind,
+        "book": book,
+        "clause": None,
+        "title": "",
+        "text": "",
+        "chapter": None,
+        "section": None,
+        "pdf_pages": [],
+        "printed_pages": [],
+        "boxes": [],
+        **fields,
+    }
 
 
-def parse_book(book):
-    units, uid = [], 0
-    clause = None          # the clause unit currently being filled
-    chapter = (None, None)  # (number, name), from the "Ch. 1: ..." page header
-    cur_section = None      # from the odd-page header, carried over even pages
-    printed = {}            # pdf page -> printed page, read from the page footers
+def add_positions(unit: dict, doc: DoclingDocument, item) -> None:
+    for provenance in item.prov:
+        unit["boxes"].append(page_box(doc, provenance))
+        if provenance.page_no not in unit["pdf_pages"]:
+            unit["pdf_pages"].append(provenance.page_no)
 
-    def close():
-        if clause and clause["text"].strip():
-            clause["refs"] = refs(clause["text"])
-            units.append(clause)
 
-    for path in sorted((OCR / book).glob("p*.json")):
-        doc = DoclingDocument.load_from_json(path)
+class BookParser:
+    """Walks one book's OCR output in reading order and groups the fragments into units.
 
-        # Furniture: footer = printed page number, headers = chapter / section names
-        section, chap_at = {}, {}
-        for t in doc.texts:
-            if not t.prov:
+    It remembers where it is as it goes: the clause being filled, the chapter and section from the
+    page headers, and the printed page numbers from the page footers."""
+
+    def __init__(self, book: str):
+        self.book = book
+        self.units = []
+        self.unit_count = 0
+        self.clause = None  # the clause unit currently being filled
+        self.chapter = (None, None)  # (number, name) from the "Ch. 1: ..." page header
+        self.section = None  # from the odd page header, carried over even pages
+        self.printed_page_by_pdf_page = {}
+
+    def parse(self) -> list[dict]:
+        for path in sorted((OCR_DIR / self.book).glob("p*.json")):
+            doc = DoclingDocument.load_from_json(path)
+            sections, chapters = self._read_page_headers_and_footers(doc)
+            # captions are kept with their table or picture, not as loose text
+            owned_captions = {caption.cref for item in (*doc.tables, *doc.pictures) for caption in item.captions}
+            for item, _level in doc.iterate_items():
+                if item.label.value == "caption" and item.self_ref in owned_captions:
+                    continue
+                self._follow_page(item, sections, chapters)
+                if item.label.value == "table":
+                    self._add_table(doc, item)
+                elif item.label.value == "picture":
+                    self._add_figure(doc, item)
+                else:
+                    self._add_text(doc, item)
+        self._close_clause()
+        self._drop_misread_page_numbers()
+        self._fill_printed_pages()
+        return self.units
+
+    def _read_page_headers_and_footers(self, doc: DoclingDocument) -> tuple[dict, dict]:
+        """Headers and footers are not content, but the footer holds the printed page number and
+        the headers name the chapter and section."""
+        sections, chapters = {}, {}
+        for text in doc.texts:
+            if not text.prov:
                 continue
-            pg = t.prov[0].page_no
-            if t.label.value == "page_footer" and t.text.strip().isdigit():
-                printed[pg] = int(t.text.strip())
-            elif t.label.value == "page_header":
-                m = CHAPTER.search(t.text)
-                if m:
-                    chap_at[pg] = (int(m.group(1)), m.group(2).strip())
-                elif re.match(r"\W{0,2}\d{1,2}\.\d{1,2}\s+[A-Z]", t.text):  # skip garbled headers
-                    section[pg] = t.text.strip(" .")
-        # captions are emitted with their table/picture, not as loose text
-        owned = {c.cref for it in (*doc.tables, *doc.pictures) for c in it.captions}
+            page = text.prov[0].page_no
+            if text.label.value == "page_footer" and text.text.strip().isdigit():
+                self.printed_page_by_pdf_page[page] = int(text.text.strip())
+            elif text.label.value == "page_header":
+                chapter = CHAPTER_HEADER.search(text.text)
+                if chapter:
+                    chapters[page] = (int(chapter.group(1)), chapter.group(2).strip())
+                elif SECTION_HEADER.match(text.text):
+                    sections[page] = text.text.strip(" .")
+        return sections, chapters
 
-        for item, _ in doc.iterate_items():
-            label = item.label.value
-            if label == "caption" and item.self_ref in owned:
-                continue
-            pg = item.prov[0].page_no if item.prov else None
-            if pg in chap_at:  # even pages carry "Ch. N: ..." in the header
-                chapter = chap_at[pg]
-            cur_section = section.get(pg, cur_section)
+    def _follow_page(self, item, sections: dict, chapters: dict) -> None:
+        page = item.prov[0].page_no if item.prov else None
+        if page in chapters:  # even pages carry "Ch. N: ..." in the header
+            self.chapter = chapters[page]
+        self.section = sections.get(page, self.section)
 
-            if label == "table":
-                uid += 1
-                cap = item.caption_text(doc)
-                df = item.export_to_dataframe(doc)
-                t = new_unit("table", book, uid, title=cap, chapter=chapter[0], section=cur_section,
-                             clause=clause["clause"] if clause else None,
-                             table_no=(TABLE_NO.search(cap) or [None, None])[1],
-                             fallback=item.data.num_rows * item.data.num_cols <= 1,
-                             # list form, not dicts: OCR'd headers repeat ("Min.", "Max." under two groups)
-                             columns=[str(c) for c in df.columns], rows=df.astype(str).values.tolist())
-                t["text"] = f"{cap}\n{item.export_to_markdown(doc)}".strip()
-                t["context"] = clause["title"] if clause else ""
-                t["refs"] = refs(t["text"])
-                add_prov(t, doc, item)
-                units.append(t)
-                continue
+    def _next_unit_number(self) -> int:
+        self.unit_count += 1
+        return self.unit_count
 
-            if label == "picture":
-                cap = item.caption_text(doc)
-                if cap:  # drawing itself is skipped (brief: "skip drawings"), caption stays searchable
-                    uid += 1
-                    f = new_unit("figure", book, uid, title=cap, text=cap, chapter=chapter[0],
-                                 section=cur_section, clause=clause["clause"] if clause else None,
-                                 figure_no=(FIG_NO.search(cap) or [None, None])[1])
-                    f["refs"] = refs(cap)
-                    add_prov(f, doc, item)
-                    units.append(f)
-                continue
+    def _current_clause_number(self) -> str | None:
+        return self.clause["clause"] if self.clause else None
 
-            text = getattr(item, "text", "").strip()
-            if label == "formula":
-                text = f"$${text}$$" if text else getattr(item, "orig", "").strip()
-            marker = getattr(item, "marker", "") or ""
-            head = f"{marker} {text}".strip() if marker.strip("-•·* ") else text  # keep "1.4.5.3", "i)", "(a)"; drop bullets
-            if not head:
-                continue
+    def _add_table(self, doc: DoclingDocument, item) -> None:
+        caption = item.caption_text(doc)
+        table = item.export_to_dataframe(doc)
+        unit = make_unit(
+            "table",
+            self.book,
+            self._next_unit_number(),
+            title=caption,
+            chapter=self.chapter[0],
+            section=self.section,
+            clause=self._current_clause_number(),
+            table_no=number_in(TABLE_NUMBER, caption),
+            fallback=item.data.num_rows * item.data.num_cols <= 1,  # Docling could not find the rows
+            # lists, not dicts: OCR'd headers repeat ("Min.", "Max." under two groups)
+            columns=[str(column) for column in table.columns],
+            rows=table.astype(str).values.tolist(),
+        )
+        unit["text"] = f"{caption}\n{item.export_to_markdown(doc)}".strip()
+        unit["context"] = self.clause["title"] if self.clause else ""
+        unit["refs"] = find_references(unit["text"])
+        add_positions(unit, doc, item)
+        self.units.append(unit)
 
-            m = CLAUSE.match(head) or APPENDIX.match(head)
-            # a clause number must belong to the current chapter or the next one (a chapter's
-            # opening pages have no "Ch." header yet); stops "2.5 Kg" style false starts
-            if m and CLAUSE.match(head) and chapter[0]:
-                ch = int(m.group(1).split(".")[0])
-                if ch == chapter[0] + 1:
-                    chapter = (ch, None)
-                elif ch != chapter[0]:
-                    m = None
-            if m:
-                close()
-                uid += 1
-                title = re.split(r"[:.]\s", m.group(2), maxsplit=1)[0][:120]
-                clause = new_unit("clause", book, uid, clause=m.group(1), title=title,
-                                  chapter=chapter[0], section=cur_section)
-            elif clause is None:  # text before the first clause of the book (preface, contents)
-                uid += 1
-                clause = new_unit("clause", book, uid, title="(front matter)", chapter=chapter[0])
-            elif len(clause["text"]) + len(head) > MAX_CHARS:  # long appendix/reference list: split
-                close()
-                uid += 1
-                clause = new_unit("clause", book, uid, clause=clause["clause"], title=clause["title"],
-                                  chapter=clause["chapter"], section=cur_section,
-                                  part=clause.get("part", 1) + 1)
-            clause["text"] += head + "\n"
-            add_prov(clause, doc, item)
-    close()
+    def _add_figure(self, doc: DoclingDocument, item) -> None:
+        """The drawing itself is skipped (the brief says to skip drawings); its caption stays searchable."""
+        caption = item.caption_text(doc)
+        if not caption:
+            return
+        unit = make_unit(
+            "figure",
+            self.book,
+            self._next_unit_number(),
+            title=caption,
+            text=caption,
+            chapter=self.chapter[0],
+            section=self.section,
+            clause=self._current_clause_number(),
+            figure_no=number_in(FIGURE_NUMBER, caption),
+        )
+        unit["refs"] = find_references(caption)
+        add_positions(unit, doc, item)
+        self.units.append(unit)
 
-    # A footer whose offset (printed - pdf) disagrees with both neighbours, while they agree with
-    # each other, is an OCR misread ("66" for "70"): drop it and treat that page as having no footer
-    pages = sorted(printed)
-    off = {p: printed[p] - p for p in pages}
-    for a, p, b in zip(pages, pages[1:], pages[2:]):
-        if off[a] == off[b] != off[p]:
-            del printed[p]
-    # Pages with no footer (chapter openers, full-page figures): take the nearest footer's number
-    # and add the page distance. guessed_pages lists them so the UI/README can say so.
-    for u in units:
-        for pg in u["pdf_pages"]:
-            if pg in printed:
-                u["printed_pages"].append(printed[pg])
-            else:
-                near = min(printed, key=lambda k: abs(k - pg))
-                u["printed_pages"].append(printed[near] + pg - near)
-                u.setdefault("guessed_pages", []).append(pg)
-    return units
+    def _add_text(self, doc: DoclingDocument, item) -> None:
+        line = self._line_text(item)
+        if not line:
+            return
+
+        clause_start = CLAUSE_START.match(line)
+        start = clause_start or APPENDIX_START.match(line)
+        # A clause number must belong to the current chapter or the next one (a chapter's opening
+        # pages have no "Ch." header yet). This stops "2.5 Kg" in chapter 6 from starting clause 2.5.
+        if clause_start and self.chapter[0]:
+            clause_chapter = int(clause_start.group(1).split(".")[0])
+            if clause_chapter == self.chapter[0] + 1:
+                self.chapter = (clause_chapter, None)
+            elif clause_chapter != self.chapter[0]:
+                start = None
+
+        if start:
+            self._close_clause()
+            title = re.split(r"[:.]\s", start.group(2), maxsplit=1)[0][:120]
+            self.clause = make_unit(
+                "clause",
+                self.book,
+                self._next_unit_number(),
+                clause=start.group(1),
+                title=title,
+                chapter=self.chapter[0],
+                section=self.section,
+            )
+        elif self.clause is None:  # text before the first clause of the book (preface, contents)
+            self.clause = make_unit(
+                "clause", self.book, self._next_unit_number(), title="(front matter)", chapter=self.chapter[0]
+            )
+        elif len(self.clause["text"]) + len(line) > CONFIG["max_clause_chars"]:  # a long appendix: split it
+            self._close_clause()
+            previous = self.clause
+            self.clause = make_unit(
+                "clause",
+                self.book,
+                self._next_unit_number(),
+                clause=previous["clause"],
+                title=previous["title"],
+                chapter=previous["chapter"],
+                section=self.section,
+                part=previous.get("part", 1) + 1,
+            )
+        self.clause["text"] += line + "\n"
+        add_positions(self.clause, doc, item)
+
+    @staticmethod
+    def _line_text(item) -> str:
+        """The text of a fragment, keeping list labels like "1.4.5.3", "i)" and "(a)" but not bullets."""
+        text = getattr(item, "text", "").strip()
+        if item.label.value == "formula":
+            text = f"$${text}$$" if text else getattr(item, "orig", "").strip()
+        # Docling sometimes moves a clause number out of the text into a separate "marker" field
+        marker = getattr(item, "marker", "") or ""
+        if marker.strip("-•·* "):
+            return f"{marker} {text}".strip()
+        return text
+
+    def _close_clause(self) -> None:
+        if self.clause and self.clause["text"].strip():
+            self.clause["refs"] = find_references(self.clause["text"])
+            self.units.append(self.clause)
+
+    def _drop_misread_page_numbers(self) -> None:
+        """A footer whose offset (printed - pdf) disagrees with both neighbours, while they agree
+        with each other, is an OCR misread ("66" for "70"): that page is treated as having no footer."""
+        printed = self.printed_page_by_pdf_page
+        pages = sorted(printed)
+        offset = {page: printed[page] - page for page in pages}
+        for before, page, after in zip(pages, pages[1:], pages[2:], strict=False):  # each page with its two neighbours
+            if offset[before] == offset[after] != offset[page]:
+                del printed[page]
+
+    def _fill_printed_pages(self) -> None:
+        """Pages with no footer (chapter openers, full page figures) take the nearest footer's
+        number plus the page distance. guessed_pages lists them, so the README can say so."""
+        printed = self.printed_page_by_pdf_page
+        for unit in self.units:
+            for page in unit["pdf_pages"]:
+                if page in printed:
+                    unit["printed_pages"].append(printed[page])
+                else:
+                    nearest = min(printed, key=lambda footer_page: abs(footer_page - page))
+                    unit["printed_pages"].append(printed[nearest] + page - nearest)
+                    unit.setdefault("guessed_pages", []).append(page)
 
 
-def check(units):
-    """Spot checks against pages read by eye during the OCR test."""
-    by_clause = {(u["book"], u["clause"]): u for u in units if u["type"] == "clause"}
-    c = by_clause[("part1", "1.4.5.1")]
-    assert "Corrected TPI" in c["text"] and 50 in c["pdf_pages"] and 26 in c["printed_pages"], c
-    t = next(u for u in units if u["type"] == "table" and u.get("table_no") == "1.10" and u["book"] == "part1")
-    assert t["pdf_pages"] == [50] and not t["fallback"] and t["rows"][0][:3] == ["Roof", "2.33", "100"], t["rows"]
-    assert "3.9.6" in {u["clause"] for u in units if u["book"] == "part1"}
-    assert all(0 <= b[k] <= 1 for u in units for b in u["boxes"] for k in ("x0", "y0", "x1", "y1"))
-    print("checks passed")
+def describe(units: list[dict]) -> list[str]:
+    """Counts and weak spots, written to parsed/stats.txt."""
+    kinds = Counter((unit["book"], unit["type"]) for unit in units)
+    tables = [unit for unit in units if unit["type"] == "table"]
+    lines = [f"{book} {kind}: {count}" for (book, kind), count in sorted(kinds.items())]
+    lines += [
+        f"tables without a caption: {sum(not table['title'] for table in tables)} of {len(tables)}",
+        "tables that fell back to one text cell: "
+        + ", ".join(f"{table['book']} p{table['pdf_pages'][0]}" for table in tables if table["fallback"]),
+        f"units with a guessed printed page (no footer on that page): {sum('guessed_pages' in unit for unit in units)}",
+        f"longest clause (chars): {max(len(unit['text']) for unit in units if unit['type'] == 'clause')}",
+    ]
+    return lines
+
+
+def run_spot_checks(units: list[dict]) -> None:
+    """Facts read by eye on the real pages during the OCR test."""
+    clauses = {(unit["book"], unit["clause"]): unit for unit in units if unit["type"] == "clause"}
+    tpi = clauses[("part1", "1.4.5.1")]
+    assert "Corrected TPI" in tpi["text"] and 50 in tpi["pdf_pages"] and 26 in tpi["printed_pages"], tpi
+    table = next(u for u in units if u["type"] == "table" and u.get("table_no") == "1.10" and u["book"] == "part1")
+    assert table["pdf_pages"] == [50] and not table["fallback"] and table["rows"][0][:3] == ["Roof", "2.33", "100"]
+    assert "3.9.6" in {unit["clause"] for unit in units if unit["book"] == "part1"}
+    assert all(0 <= box[corner] <= 1 for unit in units for box in unit["boxes"] for corner in ("x0", "y0", "x1", "y1"))
+    logger.info("spot checks passed")
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    OUTPUT_DIR.mkdir(exist_ok=True)
+    units = []
+    for book in BOOKS:
+        units += BookParser(book).parse()
+    with open(OUTPUT_DIR / "units.jsonl", "w", encoding="utf-8") as file:
+        for unit in units:
+            file.write(json.dumps(unit, ensure_ascii=False) + "\n")
+    stats = describe(units)
+    (OUTPUT_DIR / "stats.txt").write_text("\n".join(stats), encoding="utf-8")
+    logger.info("\n".join(stats))
+    run_spot_checks(units)
 
 
 if __name__ == "__main__":
-    OUT.mkdir(exist_ok=True)
-    units = [u for book in ("part1", "part2", "part3") for u in parse_book(book)]
-    with open(OUT / "units.jsonl", "w", encoding="utf-8") as f:
-        for u in units:
-            f.write(json.dumps(u, ensure_ascii=False) + "\n")
-
-    kinds = Counter((u["book"], u["type"]) for u in units)
-    tables = [u for u in units if u["type"] == "table"]
-    lines = [f"{b} {k}: {n}" for (b, k), n in sorted(kinds.items())]
-    lines += [f"tables without a caption: {sum(not t['title'] for t in tables)} of {len(tables)}",
-              "tables that fell back to one text cell: "
-              + ", ".join(f"{t['book']} p{t['pdf_pages'][0]}" for t in tables if t["fallback"]),
-              f"units with a guessed printed page (no footer on that page): {sum('guessed_pages' in u for u in units)}",
-              f"longest clause (chars): {max(len(u['text']) for u in units if u['type'] == 'clause')}"]
-    (OUT / "stats.txt").write_text("\n".join(lines), encoding="utf-8")
-    print("\n".join(lines))
-    check(units)
+    main()

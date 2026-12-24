@@ -1,0 +1,12 @@
+# Style settings for ruff (formatter and linter): uv tool run ruff format . && uv tool run ruff check .
+[tool.ruff]
+line-length = 120
+extend-exclude = ["envs", "ocr_test", "deploy/speedtest"]
+
+[tool.ruff.lint]
+# pycodestyle, pyflakes (unused imports and names), bugbear, pyupgrade, simplify, naming
+select = ["E", "F", "W", "B", "UP", "SIM", "N"]
+
+[tool.ruff.lint.per-file-ignores]
+# The LLM prompt is kept word for word: re-wrapping its lines would change the model's answers
+"answer_writer.py" = ["E501"]

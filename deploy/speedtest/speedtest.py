@@ -2,7 +2,7 @@
 
   python3 speedtest.py 4 8 16      -> results.json + a table
 
-Same settings as answer.py (qwen3:4b-instruct, temperature 0, 16,384 token window, no thinking).
+Same settings as answer_writer.py and config.json (qwen3:4b-instruct, temperature 0, 16,384 token window, no thinking).
 num_thread limits how many cores the model uses, so one big VM stands in for the smaller sizes."""
 import json, platform, statistics, subprocess, sys, time, urllib.request
 

@@ -1,0 +1,123 @@
+"""Builds the prompt from the 5 passages and asks the local LLM to write the answer.
+
+The LLM sees only the passages, numbered [1] to [5]. Every [n] in its answer points back to one
+passage, and each passage knows its book, clause, pages and highlight boxes, so the web page can
+open the right page."""
+
+import re
+
+from config_loader import load_config
+from ollama_client import OllamaClient
+
+CONFIG = load_config()
+BOOK_NAMES = {"part1": "Part 1", "part2": "Part 2", "part3": "Part 3"}
+NOT_FOUND_REPLY = "NOT FOUND"
+SYSTEM_PROMPT = f"""You answer questions from railway civil engineers using ONLY the numbered sources given, which come from Indian Railways civil engineering books.
+Rules:
+1. Use only what the sources say. Never add outside knowledge, even if you know it.
+2. After each sentence, cite the number of the source it came from in square brackets, like [2]. Put only that number inside the brackets.
+3. Copy numbers, units, clause and table numbers exactly as the source writes them.
+4. If the sources do not answer the question, reply with exactly: {NOT_FOUND_REPLY}
+5. Answer first in one or two sentences, then any detail the engineer needs."""
+
+
+def make_passage_label(passage: dict) -> str:
+    """Where a passage sits in the books: "Part 1, clause 1.4.5.1, page 26"."""
+    if passage["clause"]:
+        where = f"clause {passage['clause']}"
+    elif passage.get("table_no"):
+        where = f"Table {passage['table_no']}"
+    else:
+        where = passage["type"]
+    pages = ", ".join(str(page) for page in passage["printed_pages"] if page) or "?"
+    return f"{BOOK_NAMES[passage['book']]}, {where}, page {pages}"
+
+
+def remove_table_padding(text: str) -> str:
+    """Docling pads table columns with runs of spaces and dashes. On a CPU the model reads about 50
+    tokens a second, so padding costs real seconds: removing it cuts prompts by about 27%. Checked
+    over all 11,396 units: no number changes and the words stay in the same order.
+
+    Passages are never cut short: a cut table can hide the very row that search matched (a 2,500
+    character cap hid text in 120 tables)."""
+    without_space_runs = re.sub(r"[ \t]{2,}", " ", text)
+    return re.sub(r"-{4,}", "---", without_space_runs)
+
+
+def build_prompt(question: str, passages: list[dict]) -> str:
+    blocks = []
+    for number, passage in enumerate(passages, start=1):
+        # The closing line helps in long prompts: without it the model once cited [7] with 5 sources
+        blocks.append(
+            f"[{number}] {make_passage_label(passage)}\n"
+            f"{passage['section'] or ''} {passage['title']}\n"
+            f"{remove_table_padding(passage['text'])}\n"
+            f"(end of source [{number}])"
+        )
+    return "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
+
+
+def build_retry_feedback(flags: list[dict]) -> str:
+    """Tells the LLM exactly what the checker could not verify."""
+    bad_numbers = ", ".join(flag["number"] for flag in flags if "number" in flag)
+    if bad_numbers:
+        problem = f"These numbers do not appear in the sources: {bad_numbers}. "
+    else:
+        problem = "Your answer did not cite a source by its number. "
+    return problem + "Answer again using only numbers written in the sources, and cite each sentence like [2]."
+
+
+def summarise_timing(response: dict) -> dict:
+    """Ollama reports durations in nanoseconds; reading the prompt dominates on a CPU."""
+    return {
+        "read_s": round(response.get("prompt_eval_duration", 0) / 1e9, 1),
+        "write_s": round(response.get("eval_duration", 0) / 1e9, 1),
+        "load_s": round(response.get("load_duration", 0) / 1e9, 1),
+        "prompt_tokens": response.get("prompt_eval_count"),
+        "answer_tokens": response.get("eval_count"),
+    }
+
+
+class AnswerWriter:
+    def __init__(self, model: str | None = None, cpu_threads: int | None = None):
+        """cpu_threads keeps the model off the graphics card and limits it to that many cores,
+        which is how the laptop stands in for a small cloud server."""
+        self.model = model or CONFIG["answer_model"]
+        self.cpu_threads = cpu_threads
+        self.client = OllamaClient(CONFIG["ollama_url"], CONFIG["llm_timeout_seconds"])
+
+    def first_messages(self, question: str, passages: list[dict]) -> list[dict]:
+        return [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": build_prompt(question, passages)},
+        ]
+
+    def retry_messages(self, messages: list[dict], first_answer: str, flags: list[dict]) -> list[dict]:
+        """The same messages up front, so Ollama reuses the passages it has already read and only
+        the writing costs time."""
+        return messages + [
+            {"role": "assistant", "content": first_answer},
+            {"role": "user", "content": build_retry_feedback(flags)},
+        ]
+
+    def write(self, messages: list[dict]) -> tuple[str, dict]:
+        """The answer text and its timing."""
+        self._refuse_if_too_long(messages)
+        options = {"temperature": 0, "num_ctx": CONFIG["context_window_tokens"]}
+        if self.cpu_threads:
+            options |= {"num_gpu": 0, "num_thread": self.cpu_threads}
+        # qwen3's thinking mode writes hundreds of hidden tokens first: far too slow on a CPU
+        think = False if self.model.startswith("qwen3") else None
+        response = self.client.chat(self.model, messages, options, think)
+        # a thinking-only model puts its reasoning before </think>; the answer is what follows
+        text = response["message"]["content"].split("</think>")[-1].strip()
+        return text, summarise_timing(response)
+
+    @staticmethod
+    def _refuse_if_too_long(messages: list[dict]) -> None:
+        """Ollama silently drops the start of a prompt that does not fit, and the start holds the
+        rules, so a prompt that might not fit is refused instead of sent."""
+        chars = sum(len(message["content"]) for message in messages)
+        room = CONFIG["context_window_tokens"] - CONFIG["tokens_kept_for_answer"]
+        if chars / CONFIG["fewest_chars_per_token"] > room:
+            raise ValueError(f"prompt too long for the context window ({chars} chars): raise context_window_tokens")

@@ -1,0 +1,4 @@
+# Keep Unix line endings: the deploy scripts run on a Linux server
+* text=auto eol=lf
+*.pdf binary
+*.png binary

@@ -2,70 +2,108 @@
 
   uvicorn app:app --port 8000        then open http://localhost:8000
 
-Two calls on purpose: /api/search returns in about a second, so the engineer reads the passages while
-the model is still writing on a CPU (30 s to a few minutes). Search is deterministic, so /api/answer
-finds the same 5 passages and its [n] match the cards already on screen."""
-import threading
-from pathlib import Path
+Two calls on purpose: /api/search returns in about a second, so the engineer reads the passages
+while the model is still writing on a CPU. Search is deterministic, so /api/answer finds the same
+5 passages and its [n] match the cards already on screen.
 
-import pypdfium2 as pdfium
+Endpoints only: the work is done by AnswerPipeline and PageRenderer."""
+
+import logging
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from answer import answer, label
-from search import Index
+from answer_writer import make_passage_label
+from config_loader import PROJECT_DIR, load_config
+from page_renderer import PageRenderer
+from pipeline import AnswerPipeline
 
-ROOT = Path(__file__).parent
-PDF = {b: ROOT / f"Indian railway cilivil engg part {b[-1]}.pdf" for b in ("part1", "part2", "part3")}
-PAGES = ROOT / "cache" / "pages"
-PAGES.mkdir(parents=True, exist_ok=True)
-WIDTH = 1000  # px: small print in tables stays readable, ~200 KB a page
+CONFIG = load_config()
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+logger = logging.getLogger(__name__)
 
-ix = Index()
-docs = {b: pdfium.PdfDocument(p) for b, p in PDF.items()}
-render_lock = threading.Lock()  # pdfium is not thread-safe
-app = FastAPI()
+pipeline = AnswerPipeline()
+renderer = PageRenderer(
+    pdf_paths={
+        book: PROJECT_DIR / f"Indian railway cilivil engg part {book[-1]}.pdf" for book in ("part1", "part2", "part3")
+    },
+    cache_dir=PROJECT_DIR / "cache" / "pages",
+    width_px=CONFIG["page_image_width_px"],
+    jpeg_quality=CONFIG["page_image_jpeg_quality"],
+)
+app = FastAPI(title="Railway civil engineering books: ask a question")
 
 
-class Ask(BaseModel):
-    q: str = Field(min_length=3, max_length=500)
+class Question(BaseModel):
+    q: str = Field(min_length=CONFIG["question_min_chars"], max_length=CONFIG["question_max_chars"])
 
 
-def card(h):
-    keep = ("id", "type", "book", "clause", "title", "section", "text", "pdf_pages", "printed_pages", "boxes", "found_by")
-    return {**{k: h.get(k) for k in keep}, "label": label(h)}
+class Passage(BaseModel):
+    id: str
+    type: str
+    book: str
+    clause: str | None
+    title: str
+    section: str | None
+    text: str
+    pdf_pages: list[int]
+    printed_pages: list[int]
+    boxes: list[dict]
+    found_by: dict[str, int]
+    label: str
+
+    @classmethod
+    def from_search_result(cls, result: dict) -> "Passage":
+        fields = {name: result.get(name) for name in cls.model_fields if name != "label"}
+        return cls(**fields, label=make_passage_label(result))
+
+
+class SearchResponse(BaseModel):
+    sources: list[Passage]
+
+
+class AnswerResponse(BaseModel):
+    answer: str
+    status: str
+    flags: list[dict]
+    moves: list[dict]
+    cited: list[int]
+    timing: dict
+    sources: list[Passage]
 
 
 @app.post("/api/search")
-def search(a: Ask):
-    return {"sources": [card(h) for h in ix.search(a.q)]}
+def search(question: Question) -> SearchResponse:
+    results = pipeline.index.search(question.q)
+    return SearchResponse(sources=[Passage.from_search_result(result) for result in results])
 
 
 @app.post("/api/answer")
-def ask(a: Ask):
+def answer(question: Question) -> AnswerResponse:
     try:
-        r = answer(a.q, ix)
-    except OSError as e:  # Ollama down or timed out
-        raise HTTPException(503, f"The language model is not reachable: {e}")
-    return {**{k: r[k] for k in ("answer", "status", "flags", "moves", "cited", "timing")},
-            "sources": [card(h) for h in r["sources"]]}
+        result = pipeline.answer(question.q)
+    except OSError as error:  # Ollama is down or timed out
+        raise HTTPException(503, f"The language model is not reachable: {error}") from error
+    logger.info("answered in %.1f s, %s: %s", result["timing"]["total_s"], result["status"], question.q)
+    return AnswerResponse(
+        answer=result["answer"],
+        status=result["status"],
+        flags=result["flags"],
+        moves=result["moves"],
+        cited=result["cited"],
+        timing=result["timing"],
+        sources=[Passage.from_search_result(passage) for passage in result["sources"]],
+    )
 
 
 @app.get("/page/{book}/{page}")
-def page(book: str, page: int):
-    if book not in docs or not 1 <= page <= len(docs[book]):
+def page_image(book: str, page: int) -> FileResponse:
+    image = renderer.get_page_image(book, page)
+    if image is None:
         raise HTTPException(404)
-    f = PAGES / f"{book}-{page}.jpg"
-    if not f.exists():
-        with render_lock:
-            if not f.exists():  # another request may have drawn it while we waited
-                pg = docs[book][page - 1]
-                tmp = f.with_suffix(".tmp")  # write then rename: never serve a half-written file
-                pg.render(scale=WIDTH / pg.get_width()).to_pil().convert("RGB").save(tmp, "JPEG", quality=65)
-                tmp.replace(f)
-    return FileResponse(f, headers={"Cache-Control": "public, max-age=86400"})
+    return FileResponse(image, headers={"Cache-Control": "public, max-age=86400"})
 
 
-app.mount("/", StaticFiles(directory=ROOT / "static", html=True))
+app.mount("/", StaticFiles(directory=PROJECT_DIR / "static", html=True))
