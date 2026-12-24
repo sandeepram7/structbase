@@ -1,0 +1,16 @@
+# Environments and Python caches
+envs/
+__pycache__/
+
+# The books themselves (Fabrik's material, ~190 MB) and everything derived from them.
+# Rebuild order: ocr_all.py -> parse.py -> search.py build (see README).
+*.pdf
+ocr_out/
+parsed/units.jsonl
+index/
+cache/
+ocr_test/*.png
+
+# Fabrik's brief and local run logs
+RAG+LLM pipeline.docx
+ocr_all.out

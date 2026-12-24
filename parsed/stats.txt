@@ -1,0 +1,13 @@
+part1 clause: 5569
+part1 figure: 576
+part1 table: 418
+part2 clause: 3012
+part2 figure: 526
+part2 table: 152
+part3 clause: 942
+part3 figure: 146
+part3 table: 55
+tables without a caption: 251 of 625
+tables that fell back to one text cell: part1 p244, part1 p902, part2 p135
+units with a guessed printed page (no footer on that page): 161
+longest clause (chars): 3144

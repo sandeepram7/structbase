@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Railway Civil Engineering Books: Ask</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --ink:#1d2327; --muted:#5f6b73; --line:#d9dee2; --bg:#f6f7f8; --accent:#1a5fb4; --ok:#1e7b34; --warn:#9a5b00; --bad:#b3261e; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:18px 24px 8px; }
+  h1 { font-size:20px; margin:0; }
+  header p { margin:4px 0 0; color:var(--muted); font-size:14px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:20px; padding:12px 24px 40px; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } #viewer { position:static; max-height:none; } }
+  form { display:flex; gap:8px; }
+  input[type=text] { flex:1; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:6px; }
+  button { font:inherit; cursor:pointer; border-radius:6px; }
+  form button { padding:10px 18px; border:0; background:var(--accent); color:#fff; }
+  form button:disabled { opacity:.5; cursor:wait; }
+  .examples { margin:8px 0 16px; font-size:14px; color:var(--muted); }
+  .examples button { border:1px solid var(--line); background:#fff; padding:2px 8px; margin:2px; font-size:13px; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:8px; padding:14px 16px; margin-bottom:14px; }
+  .status { font-size:14px; font-weight:600; margin-bottom:8px; }
+  .status.ok { color:var(--ok); } .status.warn { color:var(--warn); } .status.bad { color:var(--bad); }
+  .answer { white-space:pre-wrap; }
+  .cite { border:1px solid var(--accent); color:var(--accent); background:#eef4fc; padding:0 5px; font-size:13px; margin:0 1px; }
+  .note { font-size:13px; color:var(--muted); margin-top:8px; }
+  .src { border-top:1px solid var(--line); padding:10px 0; }
+  .src:first-child { border-top:0; }
+  .src.dim { opacity:.6; }
+  .src h3 { font-size:15px; margin:0; }
+  .src .title { font-size:14px; color:var(--muted); }
+  .src pre { white-space:pre-wrap; font:13px/1.45 ui-monospace, Consolas, monospace; background:var(--bg); padding:8px; max-height:300px; overflow:auto; }
+  .src .pages button, #tabs button { border:1px solid var(--line); background:#fff; padding:2px 8px; font-size:13px; margin:4px 4px 0 0; }
+  #viewer { position:sticky; top:12px; max-height:calc(100vh - 24px); overflow:auto; }
+  #viewer h2 { font-size:15px; margin:0 0 6px; }
+  #tabs button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .page { position:relative; margin-top:8px; border:1px solid var(--line); }
+  .page img { display:block; width:100%; }
+  .hl { position:absolute; background:rgba(255,214,0,.28); outline:3px solid rgba(230,160,0,.9); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Indian Railways civil engineering books: ask a question</h1>
+  <p>Answers come only from Parts 1, 2 and 3 of the books, written by an open-source model that runs on this server with no internet access. Every answer cites its passages; click a citation to see the page.</p>
+</header>
+<main>
+  <section>
+    <form id="ask">
+      <input type="text" id="q" maxlength="500" placeholder="e.g. How many pounds are there in one kilogram?" autocomplete="off" required>
+      <button id="go">Ask</button>
+    </form>
+    <div class="examples">Try:
+      <button type="button">How many pascals is one newton per square millimetre?</button>
+      <button type="button">What size of iron grating should be fixed at a roof rainwater pipe outlet?</button>
+      <button type="button">What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?</button>
+    </div>
+    <div id="answerBox" class="panel hidden"></div>
+    <div id="sourcesBox" class="panel hidden"></div>
+  </section>
+  <aside id="viewer" class="panel hidden">
+    <h2 id="vTitle"></h2>
+    <div id="tabs"></div>
+    <div class="page" id="page"><img id="img" alt="Book page"></div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+let sources = [], run = 0, timer = null;
+
+async function post(url, q) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q }) });
+  if (!r.ok) {
+    const d = (await r.json().catch(() => ({}))).detail;
+    throw new Error(typeof d === "string" ? d : "Please write a question between 3 and 500 characters.");
+  }
+  return r.json();
+}
+
+// A passage's page list: pdf page (for the image) with its printed page number (what the book shows).
+function pagesOf(s) {
+  const seen = [...new Set(s.boxes.map(b => b.page))];
+  return seen.map(p => ({ pdf: p, printed: s.printed_pages[s.pdf_pages.indexOf(p)] || p }));
+}
+
+function openSource(n, pdfPage) {
+  const s = sources[n - 1]; if (!s) return;
+  const pages = pagesOf(s), cur = pdfPage || pages[0].pdf;
+  $("viewer").classList.remove("hidden");
+  $("vTitle").textContent = `[${n}] ${s.label}`;
+  $("tabs").replaceChildren(...(pages.length > 1 ? pages.map(p => {
+    const b = el("button", p.pdf === cur ? "on" : "", `Page ${p.printed}`);
+    b.onclick = () => openSource(n, p.pdf); return b;
+  }) : []));
+  const img = $("img");
+  $("page").querySelectorAll(".hl").forEach(h => h.remove());
+  img.onload = () => {
+    let first = null;
+    for (const b of s.boxes.filter(b => b.page === cur)) {
+      const h = el("div", "hl");
+      Object.assign(h.style, { left: b.x0 * 100 + "%", top: b.y0 * 100 + "%", width: (b.x1 - b.x0) * 100 + "%", height: (b.y1 - b.y0) * 100 + "%" });
+      $("page").append(h); first = first || h;
+    }
+    if (first) $("viewer").scrollTop = Math.max(0, first.offsetTop - 60);
+  };
+  img.alt = `${s.label}, highlighted passage`;
+  img.src = `/page/${s.book}/${cur}`;
+  if (window.innerWidth <= 900) $("viewer").scrollIntoView({ behavior: "smooth" });
+}
+
+function renderSources(list, cited, folded) {
+  sources = list;
+  const box = $("sourcesBox"); box.classList.remove("hidden");
+  const items = list.map((s, i) => {
+    const n = i + 1, d = el("div", "src" + (cited && !cited.includes(n) ? " dim" : ""));
+    d.append(el("h3", "", `[${n}] ${s.label}${cited && cited.includes(n) ? "  (cited)" : ""}`));
+    d.append(el("div", "title", [s.section, s.title].filter(Boolean).join(" · ")));
+    const det = el("details"); det.append(el("summary", "", "Passage text"), el("pre", "", s.text)); d.append(det);
+    const pg = el("div", "pages");
+    for (const p of pagesOf(s)) { const b = el("button", "", `Open page ${p.printed}`); b.type = "button"; b.onclick = () => openSource(n, p.pdf); pg.append(b); }
+    d.append(pg); return d;
+  });
+  const head = el("div", "status", cited ? "Passages the answer was written from" : "Passages found (the answer is being written)");
+  if (folded) {
+    const det = el("details"); det.append(el("summary", "", "Closest passages (these do not answer the question)"), ...items);
+    box.replaceChildren(det);
+  } else box.replaceChildren(head, ...items);
+}
+
+// Answer text with every [n] turned into a button that opens passage n's page.
+function answerText(text) {
+  const p = el("div", "answer"); let last = 0;
+  for (const m of text.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
+    p.append(text.slice(last, m.index));
+    for (const n of m[1].split(",").map(Number)) {
+      if (n < 1 || n > sources.length) { p.append(`[${n}]`); continue; }
+      const b = el("button", "cite", `[${n}]`); b.type = "button"; b.title = sources[n - 1].label; b.onclick = () => openSource(n); p.append(b);
+    }
+    last = m.index + m[0].length;
+  }
+  p.append(text.slice(last)); return p;
+}
+
+function renderAnswer(r) {
+  const box = $("answerBox"), took = el("div", "note", `Answered in ${Math.round(r.timing.total_s)} s.`);
+  if (r.status === "not_found") {
+    box.replaceChildren(el("div", "status warn", "The books do not answer this question."),
+      el("div", "", "Nothing in the five closest passages answers it, so no answer is given. They are folded below in case they help."), took);
+    return;
+  }
+  if (r.status === "unverified") {
+    const nums = r.flags.map(f => f.number).filter(Boolean);
+    const why = nums.length ? `These numbers in the answer do not appear in any of the five passages: ${nums.join(", ")}.` : "The answer did not cite any passage.";
+    const ans = answerText(r.answer); ans.classList.add("hidden");
+    const show = el("button", "cite", "Show the answer anyway"); show.type = "button";
+    show.onclick = () => { ans.classList.remove("hidden"); show.remove(); };
+    box.replaceChildren(el("div", "status bad", "The checker could not confirm this answer, so it is hidden."),
+      el("div", "", why + " Read the passages below, or see the answer with that warning in mind."), show, ans, took);
+    return;
+  }
+  const head = r.status === "corrected"
+    ? el("div", "status ok", "Checked, with a fix: a citation was added where a number came from another passage.")
+    : el("div", "status ok", "Checked: every number in this answer appears in the passage it cites.");
+  const notes = r.moves.map(m => el("div", "note", `"${m.number}" is in passage [${m.found_in}], not [${m.cited.join(", ")}], so [${m.found_in}] was added.`));
+  box.replaceChildren(head, answerText(r.answer), ...notes, took);
+}
+
+async function ask(q) {
+  const me = ++run;
+  $("go").disabled = true; clearInterval(timer);
+  const box = $("answerBox"); box.classList.remove("hidden");
+  box.replaceChildren(el("div", "status", "Finding passages…"));
+  try {
+    const s = await post("/api/search", q);
+    if (me !== run) return;
+    renderSources(s.sources);
+    const t0 = Date.now(), wait = el("div", "status", "Writing the answer…");
+    box.replaceChildren(wait, el("div", "note", "The model runs on this server's CPU, so this usually takes 30 seconds to 2 minutes. You can read the passages below meanwhile."));
+    timer = setInterval(() => wait.textContent = `Writing the answer… ${Math.round((Date.now() - t0) / 1000)} s`, 1000);
+    const r = await post("/api/answer", q);
+    if (me !== run) return;
+    renderSources(r.sources, r.cited, r.status === "not_found");
+    renderAnswer(r);
+    if (r.cited.length && r.status !== "unverified") openSource(r.cited[0]);
+  } catch (e) {
+    if (me === run) box.replaceChildren(el("div", "status bad", "Something went wrong."), el("div", "", e.message));
+  } finally {
+    if (me === run) { clearInterval(timer); $("go").disabled = false; }
+  }
+}
+
+$("ask").onsubmit = e => { e.preventDefault(); const q = $("q").value.trim(); if (q) ask(q); };
+document.querySelectorAll(".examples button").forEach(b => b.onclick = () => { $("q").value = b.textContent; ask(b.textContent); });
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# DOMAIN is <ip-with-dashes>.sslip.io, a free name that points at the server's IP, so Caddy can get
+# a real HTTPS certificate from Let's Encrypt without us buying a domain.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+}

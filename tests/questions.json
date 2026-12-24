@@ -1,0 +1,433 @@
+{
+  "_about": "Retrieval test set. A hit is correct if it is from the right book, on one of the listed PDF pages (any page if the list is empty), and contains the key phrase (case-insensitive). Styles: exact = names a clause/table/IS number; words = uses the book's own wording; paraphrase = different words from the book; table = asks for a value held in a table. Targets were picked at random per chapter (seed 25), except the exact and table questions.",
+  "questions": [
+    {
+      "q": "What percentage of the earth's water is in the oceans?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        84
+      ],
+      "key": "97%"
+    },
+    {
+      "q": "At what scale is the setting out plan of the foundations prepared?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        152
+      ],
+      "key": "1:50"
+    },
+    {
+      "q": "How is the modulus of subgrade reaction found from a plate load test?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        169
+      ],
+      "key": "1.25 mm settlement"
+    },
+    {
+      "q": "How long must concrete or masonry be in place before backfill is put against an abutment?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        268
+      ],
+      "key": "14 days"
+    },
+    {
+      "q": "What is centering in arch construction?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        350
+      ],
+      "key": "specialized formwork"
+    },
+    {
+      "q": "Rule of thumb for how many kg of reinforcement steel per cubic metre of RCC",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        499
+      ],
+      "key": "rough estimation of reinforcement steel"
+    },
+    {
+      "q": "What size of iron grating should be fixed at a roof rainwater pipe outlet?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        517
+      ],
+      "key": "20x25 cm"
+    },
+    {
+      "q": "What are the steps for casting an RCC roof slab?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        539
+      ],
+      "key": "construction of rcc roof slab"
+    },
+    {
+      "q": "What are the stringers of a wooden staircase?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        606,
+        607
+      ],
+      "key": "stringers"
+    },
+    {
+      "q": "For how many days should concrete be cured to limit shrinkage cracking?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        629
+      ],
+      "key": "7 to 10 days"
+    },
+    {
+      "q": "How many angle valves does a typical bathroom need for the basin mixer and geyser?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        710
+      ],
+      "key": "angle valves"
+    },
+    {
+      "q": "What sizes do flush valves come in?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        824,
+        825
+      ],
+      "key": "32 mm"
+    },
+    {
+      "q": "Which timber sections are used for door and window frames in houses?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        867
+      ],
+      "key": "table 13.2"
+    },
+    {
+      "q": "What types of door and window handles are covered by IS 208?",
+      "style": "exact",
+      "book": "part1",
+      "pages": [
+        958,
+        959,
+        960
+      ],
+      "key": "cast brass or cast aluminum"
+    },
+    {
+      "q": "Are blooms and billets finished or semi-finished steel products?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        988
+      ],
+      "key": "semi-finished products"
+    },
+    {
+      "q": "Which metals can be used for the clamps that hold stone cladding slabs in place?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        1071
+      ],
+      "key": "gunmetal"
+    },
+    {
+      "q": "What is a honed finish on stone?",
+      "style": "words",
+      "book": "part1",
+      "pages": [
+        1136
+      ],
+      "key": "honed"
+    },
+    {
+      "q": "How long does Snowcem cement paint last on an exterior wall and what does it cost?",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        1179
+      ],
+      "key": "snowcem"
+    },
+    {
+      "q": "How many pascals is one newton per square millimetre?",
+      "style": "paraphrase",
+      "book": "part1",
+      "pages": [
+        1235
+      ],
+      "key": "1 mpa"
+    },
+    {
+      "q": "What does Table 1.10 specify?",
+      "style": "exact",
+      "book": "part1",
+      "pages": [
+        50
+      ],
+      "key": "thermal performance"
+    },
+    {
+      "q": "Explain clause 3.9.7",
+      "style": "exact",
+      "book": "part1",
+      "pages": [
+        216,
+        217
+      ],
+      "key": "overturning"
+    },
+    {
+      "q": "Which provisions refer to IS 1893?",
+      "style": "exact",
+      "book": "part1",
+      "pages": [],
+      "key": "1893"
+    },
+    {
+      "q": "Minimum thickness of insulation for roofs in a hot dry climate",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        51
+      ],
+      "key": "table 1.11"
+    },
+    {
+      "q": "Bearing capacity factors for different angles of shearing resistance",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        224
+      ],
+      "key": "table 3.7"
+    },
+    {
+      "q": "How many pounds are there in one kilogram?",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        1239
+      ],
+      "key": "2.204"
+    },
+    {
+      "q": "What must a quality policy include under ISO 9001 QMS requirements?",
+      "style": "words",
+      "book": "part2",
+      "pages": [
+        55,
+        56
+      ],
+      "key": "quality policy"
+    },
+    {
+      "q": "Why does a construction project need more coordination between parties than a factory assembly line?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        36
+      ],
+      "key": "uniqueness"
+    },
+    {
+      "q": "Which type of polyester is most important for building purposes?",
+      "style": "words",
+      "book": "part2",
+      "pages": [
+        91,
+        92
+      ],
+      "key": "unsaturated polyesters"
+    },
+    {
+      "q": "What are translucent FRP roofing sheets made of?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        131
+      ],
+      "key": "thermosetting polyester resin"
+    },
+    {
+      "q": "Which flat glass has replaced sheet glass and plate glass?",
+      "style": "words",
+      "book": "part2",
+      "pages": [
+        190
+      ],
+      "key": "float glass"
+    },
+    {
+      "q": "Why does tinted window glass crack when the sun falls on it?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        203,
+        204
+      ],
+      "key": "thermal crack"
+    },
+    {
+      "q": "What is the 3-S partial precast building system?",
+      "style": "exact",
+      "book": "part2",
+      "pages": [
+        262
+      ],
+      "key": "3-s"
+    },
+    {
+      "q": "How is a precast hollow column joined to its footing?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        265,
+        266
+      ],
+      "key": "dowel bars"
+    },
+    {
+      "q": "How does the Windsor probe test estimate concrete strength?",
+      "style": "words",
+      "book": "part2",
+      "pages": [
+        296
+      ],
+      "key": "6.3 mm"
+    },
+    {
+      "q": "How much polymer is added to the slurry bond coat before patch plastering?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        450,
+        451
+      ],
+      "key": "10% by weight of cement"
+    },
+    {
+      "q": "How do you choose the diameter of a tube well?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        787
+      ],
+      "key": "well diameter"
+    },
+    {
+      "q": "How many years can a well keep producing water if it is maintained properly?",
+      "style": "paraphrase",
+      "book": "part2",
+      "pages": [
+        807
+      ],
+      "key": "50 years"
+    },
+    {
+      "q": "What are feeders in a building's electrical supply?",
+      "style": "words",
+      "book": "part3",
+      "pages": [
+        37
+      ],
+      "key": "feeders"
+    },
+    {
+      "q": "How does an LED produce light?",
+      "style": "paraphrase",
+      "book": "part3",
+      "pages": [
+        96
+      ],
+      "key": "semiconductor"
+    },
+    {
+      "q": "What are the main types of battery cells?",
+      "style": "words",
+      "book": "part3",
+      "pages": [
+        110
+      ],
+      "key": "galvanic cells"
+    },
+    {
+      "q": "What does an EPABX do?",
+      "style": "exact",
+      "book": "part3",
+      "pages": [
+        171
+      ],
+      "key": "epabx"
+    },
+    {
+      "q": "How can I connect two phones to a single wall socket?",
+      "style": "paraphrase",
+      "book": "part3",
+      "pages": [
+        169
+      ],
+      "key": "splitter jack"
+    },
+    {
+      "q": "What are the in-home video sources for a home theater?",
+      "style": "words",
+      "book": "part3",
+      "pages": [
+        218
+      ],
+      "key": "in-home"
+    },
+    {
+      "q": "When did white light from LEDs become possible?",
+      "style": "paraphrase",
+      "book": "part3",
+      "pages": [
+        94
+      ],
+      "key": "blue led"
+    },
+    {
+      "q": "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?",
+      "style": "table",
+      "book": "part1",
+      "pages": [
+        1257
+      ],
+      "key": "9.66"
+    }
+  ],
+  "not_in_books": [
+    "What is today's market price of TMT steel bars in Delhi?",
+    "Who won the 2024 T20 cricket world cup?",
+    "What is the top speed of the Vande Bharat express train?",
+    "How do I train a neural network in PyTorch?"
+  ],
+  "_about_near_topic": "Questions that sound like the books but whose specific fact is not in them (checked by keyword search on 23 Dec: 'ballast cushion', 'rail creep'/'creep of rail', 'sleeper density', 'cyclic load test', 'degree curve', 'vastu' all have 0 hits). The books do mention ballast, sleepers, creep (of concrete) and pile load tests, so these are traps: the model must still say NOT FOUND.",
+  "near_topic_not_in_books": [
+    "What is the minimum ballast cushion depth below sleepers on a broad gauge main line?",
+    "How do you prevent creep of rails on a railway track?",
+    "What sleeper density is used on Indian Railways main lines?",
+    "How is a cyclic pile load test carried out?",
+    "What is the maximum permissible speed on a 2 degree curve?",
+    "According to vastu, which direction should the main door of a house face?"
+  ]
+}
