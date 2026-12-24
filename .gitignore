@@ -16,3 +16,6 @@ logs/
 
 # Fabrik's brief
 RAG+LLM pipeline.docx
+
+# Local notes
+BUILD_GUIDE.md
