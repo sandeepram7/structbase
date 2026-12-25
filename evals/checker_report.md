@@ -2,7 +2,7 @@
 
 | Run | verified | corrected | unverified | not_found |
 |---|---|---|---|---|
-| answers/qwen3_4b-instruct_gpu | 45 | 0 | 0 | 10 |
+| answers/qwen3_4b-instruct_gpu | 44 | 1 | 0 | 10 |
 | v1_padded/qwen2.5_7b_gpu | 41 | 2 | 0 | 5 |
 | v1_padded/qwen3_1.7b_cpu2 | 6 | 0 | 0 | 1 |
 | v1_padded/qwen3_1.7b_cpu4 | 6 | 0 | 0 | 1 |
@@ -22,6 +22,7 @@
 
 | Run | Question | Status | Why | Answer |
 |---|---|---|---|---|
+| answers/qwen3_4b-instruct_gpu | Bearing capacity factors for different angles of shearing re | corrected | 0.67 cited [4] but found in [5] | 'Bearing capacity factors for different angles of shearing resistance are given in Table 3.7, which lists the values of Nc, Nq, and Ny for angles of shearing res' |
 | v1_padded/qwen2.5_7b_gpu | How many pounds are there in one kilogram? | corrected | 2.204 62 cited [3] but found in [5]; 2.204 cited [3] but found in [5]; 62 cited [3] but found in [5] | 'According to the sources provided, one kilogram is equal to approximately 2.204 62 pounds [3].' |
 | v1_padded/qwen2.5_7b_gpu | How do you choose the diameter of a tube well? | corrected | 100 cited [1] but found in [3]; 150 cited [1] but found in [3] | 'To choose the diameter of a tube well, the well diameter must be selected to satisfy two requirements: the well casing must be large enough to accommodate the p' |
 | v1_padded/qwen2.5_7b_gpu | How many years can a well keep producing water if it is main | not_found | said not found | 'NOT FOUND' |

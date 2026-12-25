@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from answer_writer import make_passage_label
+from answer_writer import estimate_answer_seconds, make_passage_label
 from audit_log import AuditLog
 from config_loader import PROJECT_DIR, load_config
 from page_renderer import PageRenderer
@@ -64,6 +64,7 @@ class Passage(BaseModel):
 
 class SearchResponse(BaseModel):
     sources: list[Passage]
+    estimate_s: int  # how long the answer will take on the live server
 
 
 class AnswerResponse(BaseModel):
@@ -80,7 +81,10 @@ class AnswerResponse(BaseModel):
 @app.post("/api/search")
 def search(question: Question) -> SearchResponse:
     results = pipeline.index.search(question.q)
-    return SearchResponse(sources=[Passage.from_search_result(result) for result in results])
+    return SearchResponse(
+        sources=[Passage.from_search_result(result) for result in results],
+        estimate_s=estimate_answer_seconds(pipeline.writer.first_messages(question.q, results)),
+    )
 
 
 @app.post("/api/answer")

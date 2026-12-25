@@ -68,6 +68,8 @@
   .verdict.unverified { border-color: var(--unverified); } .verdict.unverified strong { color: var(--unverified); }
   .answer { white-space: pre-wrap; font-size: 17px; }
   .cite { border: 1px solid var(--accent); border-radius: 4px; background: #e9eff6; color: var(--accent); padding: 0 5px; margin: 0 1px; font-size: 14px; font-weight: 600; }
+  .answer-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .small-button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
   .show-anyway { margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 4px 12px; }
 
   /* Passages */
@@ -82,15 +84,17 @@
   .passage .actions button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
   .passage details { grid-column: 2; margin-top: 6px; }
   .passage summary { cursor: pointer; font-size: 14px; color: var(--accent); }
-  .book-text { font: 15px/1.6 var(--book-font); margin-top: 6px; max-height: 340px; overflow: auto; }
+  .book-text { position: relative; font: 15px/1.6 var(--book-font); margin-top: 6px; max-height: 340px; overflow: auto; }
   .book-text p { margin: 0 0 8px; white-space: pre-wrap; }
   .book-text table { border-collapse: collapse; font: 14px/1.4 var(--ui-font); }
   .book-text th, .book-text td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
-  .book-text th { background: var(--paper); font-weight: 600; }
+  .book-text th { background: var(--paper); font-weight: 600; position: sticky; top: 0; }  /* column names stay visible while scrolling */
+  .book-text tr.answer-row td { background: #fff1b8; font-weight: 600; }  /* yellow means "the answer", as on the page image */
 
   /* Book page viewer */
   #viewer { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
   #viewer .where { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
+  .page-nav { display: flex; gap: 6px; margin-bottom: 8px; }
   #tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   #tabs button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
   #tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -135,6 +139,10 @@
       <h2 id="viewerTitle"></h2>
       <p class="where" id="viewerWhere"></p>
       <div id="tabs"></div>
+      <div class="page-nav">
+        <button type="button" class="small-button" id="previousPage">Previous page</button>
+        <button type="button" class="small-button" id="nextPage">Next page</button>
+      </div>
       <div class="page" id="page"><img id="pageImage" alt=""></div>
     </div>
   </aside>
@@ -187,8 +195,24 @@ function pagesOf(passage) {
   return pdfPages.map(pdf => ({ pdf, printed: passage.printed_pages[passage.pdf_pages.indexOf(pdf)] || pdf }));
 }
 
+// The numbers in an answer, without its [n] citations: "9.66 kg/m [1]" -> {9.66}. "72.0" and "72" are equal.
+function numbersIn(text) {
+  return new Set((text.replace(/\[\d+(?:\s*,\s*\d+)*\]/g, " ").match(/\d+(?:\.\d+)?/g) || []).map(Number));
+}
+
+// In a table, the rows holding the most of the answer's numbers are the answer's rows. Marked only when
+// at least 2 numbers agree and no more than 3 rows tie, so a guess is never shown as the answer.
+function markAnswerRows(table, answerNumbers) {
+  const rows = [...table.querySelectorAll("tr")].slice(1);
+  const cellsText = row => [...row.cells].map(cell => cell.textContent).join(" ");
+  const scores = rows.map(row => [...numbersIn(cellsText(row))].filter(number => answerNumbers.has(number)).length);
+  const best = Math.max(0, ...scores);
+  const winners = rows.filter((row, index) => scores[index] === best);
+  if (best >= 2 && winners.length <= 3) winners.forEach(row => row.classList.add("answer-row"));
+}
+
 // Book text as paragraphs, with markdown tables ("| a | b |" lines) drawn as real tables.
-function renderBookText(text) {
+function renderBookText(text, answerNumbers) {
   const container = make("div", "book-text");
   let tableRows = [];
   const flushTable = () => {
@@ -199,6 +223,7 @@ function renderBookText(text) {
       cells.forEach(cell => row.append(make(index === 0 ? "th" : "td", "", cell)));
       table.append(row);
     });
+    if (answerNumbers) markAnswerRows(table, answerNumbers);
     container.append(table);
     tableRows = [];
   };
@@ -216,7 +241,7 @@ function renderBookText(text) {
   return container;
 }
 
-function renderPassage(passage, number, cited) {
+function renderPassage(passage, number, cited, answerNumbers) {
   const item = make("li", "passage" + (cited && !cited.includes(number) ? " not-cited" : ""));
   item.append(make("div", "number", String(number)));
 
@@ -232,20 +257,25 @@ function renderPassage(passage, number, cited) {
   body.append(actions);
   item.append(body);
 
+  const isCited = cited && cited.includes(number);
+  const bookText = renderBookText(passage.text, isCited ? answerNumbers : null);
+  const answerRow = bookText.querySelector(".answer-row");
+  passage.answerRowStart = answerRow ? answerRow.cells[0].textContent : null;  // shown in the page viewer
   const details = make("details");
-  details.append(make("summary", "", "Read the passage"), renderBookText(passage.text));
+  details.append(make("summary", "", answerRow ? "Read the passage (the answer's row is marked)" : "Read the passage"), bookText);
   item.append(details);
   return item;
 }
 
 // While waiting: "the answer will be written from these". After: which ones it cited.
 // When the books do not answer the question, the passages are folded away.
-function renderPassages(list, cited, folded) {
+function renderPassages(list, cited, folded, answerText) {
   passages = list;
   const box = byId("passagesBox");
   box.classList.remove("hidden");
   const items = make("ol", "passages");
-  list.forEach((passage, index) => items.append(renderPassage(passage, index + 1, cited)));
+  const answerNumbers = answerText ? numbersIn(answerText) : null;
+  list.forEach((passage, index) => items.append(renderPassage(passage, index + 1, cited, answerNumbers)));
 
   if (folded) {
     const details = make("details");
@@ -255,26 +285,40 @@ function renderPassages(list, cited, folded) {
     const heading = cited ? "Passages the answer was written from" : "The answer will be written from these 5 passages";
     box.replaceChildren(make("h2", "", heading), items);
   }
+  // The first passage with a marked row opens, scrolled to that row
+  const row = items.querySelector(".answer-row");
+  if (row && !folded) {
+    row.closest("details").open = true;
+    const bookText = row.closest(".book-text");
+    bookText.scrollTop = Math.max(0, row.offsetTop - 40);
+  }
 }
 
 // ---------- Book page viewer ----------
 
+let viewing = null;  // { number, pdf }: the passage and PDF page in the viewer, for Previous and Next page
+
+// Opens passage n on one of its pages, or on a neighbouring page (tables often continue overleaf).
 function openPage(number, pdfPage) {
   const passage = passages[number - 1];
   if (!passage) return;
   const pages = pagesOf(passage);
   const current = pdfPage || pages[0].pdf;
-  const printed = pages.find(page => page.pdf === current).printed;
+  const ownPage = pages.find(page => page.pdf === current);
+  viewing = { number, pdf: current };
 
   byId("viewerEmpty").classList.add("hidden");
   byId("viewerPage").classList.remove("hidden");
   byId("viewerTitle").textContent = `[${number}] ${displayLabel(passage)}`;
   const fullSize = make("a", "", "Open the page full size");
   Object.assign(fullSize, { href: `/page/${passage.book}/${current}`, target: "_blank", rel: "noopener" });
-  byId("viewerWhere").replaceChildren(
-    `Printed page ${printed} (page ${current} of the PDF). The passage is marked in yellow. `, fullSize);
+  const rowHint = ownPage && passage.answerRowStart ? `The answer's row starts "${passage.answerRowStart}". ` : "";
+  byId("viewerWhere").replaceChildren(ownPage
+    ? `Printed page ${ownPage.printed} (page ${current} of the PDF). The passage is marked in yellow. ${rowHint}`
+    : `Page ${current} of the PDF, ${current < pages[0].pdf ? "before" : "after"} the passage's page. Nothing is marked here. `,
+    fullSize);
 
-  const tabs = pages.length > 1 ? pages.map(page => {
+  const tabs = pages.length > 1 || !ownPage ? pages.map(page => {
     const tab = makeButton(`Page ${page.printed}`, () => openPage(number, page.pdf));
     tab.setAttribute("aria-pressed", page.pdf === current);
     return tab;
@@ -297,7 +341,8 @@ function openPage(number, pdfPage) {
     }
     if (first) byId("viewer").scrollTop = Math.max(0, first.offsetTop - 80);
   };
-  image.alt = `${displayLabel(passage)}, printed page ${printed}, passage highlighted`;
+  image.onerror = () => byId("viewerWhere").replaceChildren("There is no page here: this is the edge of the book.");
+  image.alt = ownPage ? `${displayLabel(passage)}, printed page ${ownPage.printed}, passage highlighted` : `PDF page ${current}`;
   image.src = `/page/${passage.book}/${current}`;
   if (window.innerWidth <= 960) byId("viewer").scrollIntoView({ behavior: "smooth" });
 }
@@ -338,6 +383,15 @@ function makeFooter(result) {
   return footer;
 }
 
+// The answer as shown, followed by each cited passage written out, ready for a report.
+function copyWithSources(result, button) {
+  const sources = result.cited.map(number =>
+    `[${number}] Indian Railways civil engineering books, ${displayLabel(passages[number - 1])}`);
+  navigator.clipboard.writeText(`${result.answer}\n\nSources:\n${sources.join("\n")}`).then(
+    () => { button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy answer with sources", 2000); },
+    () => { button.textContent = "Copying is blocked here: select the answer text instead"; });
+}
+
 function renderAnswer(result) {
   const box = byId("answerBox");
   const footer = makeFooter(result);
@@ -369,7 +423,10 @@ function renderAnswer(result) {
     : makeVerdict("verified", "Verified", "Every number in this answer appears in the passage it cites.");
   const moves = result.moves.map(move =>
     make("p", "note", `${move.number} is in passage [${move.found_in}], not [${move.cited.join(", ")}], so [${move.found_in}] was added.`));
-  box.replaceChildren(verdict, renderAnswerText(result.answer), ...moves, footer);
+  const actions = make("div", "answer-actions");
+  const copy = makeButton("Copy answer with sources", () => copyWithSources(result, copy), "small-button");
+  actions.append(copy);
+  box.replaceChildren(verdict, renderAnswerText(result.answer), ...moves, actions, footer);
 }
 
 // ---------- Asking ----------
@@ -377,13 +434,23 @@ function renderAnswer(result) {
 let currentRun = 0;  // a newer question makes the replies to an older one stale
 let waitTimer = null;
 
-function showWaiting(box) {
+// The estimate comes from the size of the 5 passages and the server's measured reading speed.
+function showWaiting(box, estimate, list) {
   const started = Date.now();
-  const status = make("strong", "", "Writing the answer");
-  box.replaceChildren(status,
-    make("p", "note", "The model runs on this server's processor, with no graphics card. Most answers take 15 to 30 seconds; questions about large tables can take up to 4 minutes. The passages below are what it is reading."));
+  const status = make("strong", "", `Writing the answer: about ${estimate} seconds`);
+  const biggest = list.reduce((best, passage, index) => passage.text.length > list[best].text.length ? index : best, 0);
+  const why = estimate >= 45 && list[biggest].type === "table"
+    ? `Passage ${biggest + 1} is a large table, and the model reads all of it before writing. `
+    : "";
+  const note = make("p", "note",
+    `${why}The model runs on this server's processor, with no graphics card. The passages below are what it is reading.`);
+  box.replaceChildren(status, note);
   waitTimer = setInterval(() => {
-    status.textContent = `Writing the answer: ${Math.round((Date.now() - started) / 1000)} seconds`;
+    const elapsed = Math.round((Date.now() - started) / 1000);
+    status.textContent = `Writing the answer: ${elapsed} of about ${estimate} seconds`;
+    if (elapsed === estimate + 15) {
+      note.textContent = "Taking longer than estimated: the checker may have found a number it could not verify and asked the model to try again.";
+    }
   }, 1000);
 }
 
@@ -399,11 +466,11 @@ async function ask(question) {
     const search = await postQuestion("/api/search", question);
     if (run !== currentRun) return;
     renderPassages(search.sources);
-    showWaiting(box);
+    showWaiting(box, search.estimate_s, search.sources);
 
     const result = await postQuestion("/api/answer", question);
     if (run !== currentRun) return;
-    renderPassages(result.sources, result.cited, result.status === "not_found");
+    renderPassages(result.sources, result.cited, result.status === "not_found", result.answer);
     renderAnswer(result);
     if (result.cited.length && result.status !== "unverified") openPage(result.cited[0]);
   } catch (error) {
@@ -412,6 +479,9 @@ async function ask(question) {
     if (run === currentRun) { clearInterval(waitTimer); byId("go").disabled = false; }
   }
 }
+
+byId("previousPage").onclick = () => viewing && openPage(viewing.number, viewing.pdf - 1);
+byId("nextPage").onclick = () => viewing && openPage(viewing.number, viewing.pdf + 1);
 
 // The question box grows with the question, up to about 4 lines; Enter asks, Shift+Enter adds a line.
 function fitQuestionBox() {
