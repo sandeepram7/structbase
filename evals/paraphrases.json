@@ -1,0 +1,65 @@
+{
+  "_about": "Robustness test: 15 questions from questions.json, each rewritten 2 ways with different words, written after search and the seat rule were final. Each rewrite keeps the original question's answer key and facts. Checked by evals/eval_paraphrases.py.",
+  "rewrites": {
+    "What percentage of the earth's water is in the oceans?": [
+      "How much of the world's water is held in the seas?",
+      "share of global water stored in oceans"
+    ],
+    "At what scale is the setting out plan of the foundations prepared?": [
+      "What drawing scale is used for the foundation layout plan?",
+      "foundation setting out drawing scale"
+    ],
+    "How long must concrete or masonry be in place before backfill is put against an abutment?": [
+      "How many days should I wait after building an abutment before filling earth behind it?",
+      "waiting period before backfilling behind abutment or wing wall"
+    ],
+    "What size of iron grating should be fixed at a roof rainwater pipe outlet?": [
+      "Dimensions of the grating at the outlet of a rainwater down pipe on a roof?",
+      "rain water pipe outlet grating size"
+    ],
+    "For how many days should concrete be cured to limit shrinkage cracking?": [
+      "How long should concrete be kept moist to reduce drying shrinkage?",
+      "curing period to minimise shrinkage of concrete"
+    ],
+    "What sizes do flush valves come in?": [
+      "What diameters are flush valves available in?",
+      "flush valve nominal sizes"
+    ],
+    "Which metals can be used for the clamps that hold stone cladding slabs in place?": [
+      "What material should the cramps for fixing stone facing be made of?",
+      "corrosion resistant metal for stone cladding cramps"
+    ],
+    "How long does Snowcem cement paint last on an exterior wall and what does it cost?": [
+      "What is the service life and price of Snowcem paint?",
+      "Snowcem durability years and cost per litre"
+    ],
+    "How many pascals is one newton per square millimetre?": [
+      "Convert 1 N/mm² into pascals",
+      "one newton per square mm equals how many Pa"
+    ],
+    "How many pounds are there in one kilogram?": [
+      "What is 1 kg in lb?",
+      "kilogram to pound conversion factor"
+    ],
+    "Which flat glass has replaced sheet glass and plate glass?": [
+      "What kind of flat glass is used today instead of sheet and plate glass?",
+      "modern replacement for sheet glass"
+    ],
+    "How does the Windsor probe test estimate concrete strength?": [
+      "What is the procedure for the Windsor probe penetration test on hardened concrete?",
+      "probe penetration test concrete compressive strength procedure"
+    ],
+    "How much polymer is added to the slurry bond coat before patch plastering?": [
+      "What percentage of acrylic latex goes into the cement slurry bond coat for patch repairs?",
+      "polymer dosage in bond coat slurry for patch plaster"
+    ],
+    "How many years can a well keep producing water if it is maintained properly?": [
+      "How long can a borehole remain productive with good maintenance?",
+      "service life of a well that is well maintained"
+    ],
+    "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?": [
+      "Mass per metre of SHS 72x72x4.8?",
+      "72 x 72 x 4.8 square hollow section weight kg/m"
+    ]
+  }
+}
