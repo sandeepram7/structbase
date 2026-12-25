@@ -378,7 +378,7 @@ function showWaiting(box) {
   const started = Date.now();
   const status = make("strong", "", "Writing the answer");
   box.replaceChildren(status,
-    make("p", "note", "The model runs on this server's processor, with no graphics card. Most answers take 10 to 20 seconds; questions about large tables can take up to 2 minutes. The passages below are what it is reading."));
+    make("p", "note", "The model runs on this server's processor, with no graphics card. Most answers take 15 to 30 seconds; questions about large tables can take up to 4 minutes. The passages below are what it is reading."));
   waitTimer = setInterval(() => {
     status.textContent = `Writing the answer: ${Math.round((Date.now() - started) / 1000)} seconds`;
   }, 1000);
