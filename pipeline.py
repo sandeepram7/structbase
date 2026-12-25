@@ -12,6 +12,7 @@ import time
 from answer_writer import AnswerWriter, make_passage_label
 from checker import check_answer
 from config_loader import load_config
+from page_finder import check_names, describe, find_pages, understand_request
 from search import SearchIndex
 
 CONFIG = load_config()
@@ -35,9 +36,17 @@ class AnswerPipeline:
             passages.pop()  # the lowest ranked goes first
         return passages
 
-    def answer(self, question: str, look_further: bool = False) -> dict:
-        passages = self.find_passages(question, look_further)
+    def answer(self, question: str, look_further: bool = False, known_topics: list[dict] | None = None) -> dict:
+        """known_topics: topics already searched for in this conversation, so that they keep the same names."""
         started = time.time()
+        page_request = None if look_further else understand_request(self.writer, question)
+        if page_request:
+            known = {topic["name"].lower(): topic for topic in known_topics or []}
+            page_request["topics"] = [
+                known.get(topic["name"].lower()) or check_names(self.index, topic) for topic in page_request["topics"]
+            ]
+            return self.list_pages(question, page_request, started)
+        passages = self.find_passages(question, look_further)
 
         messages = self.writer.first_messages(question, passages)
         answer_text, timing = self.writer.write(messages)
@@ -52,6 +61,7 @@ class AnswerPipeline:
 
         return {
             "question": question,
+            "page_request": None,
             "raw_answer": answer_text,
             "answer": check["answer"],
             "status": check["status"],
@@ -65,6 +75,27 @@ class AnswerPipeline:
             "model": self.writer.model,
             "first_attempt": first_attempt,
             "timing": {"total_s": round(time.time() - started, 1), **timing},
+        }
+
+    def list_pages(self, question: str, page_request: dict, started: float) -> dict:
+        """The answer to "which pages mention ...": counted over the whole books, not written by the LLM."""
+        text = describe(find_pages(self.index, page_request))
+        return {
+            "question": question,
+            "page_request": page_request,
+            "raw_answer": None,
+            "answer": text,
+            "status": "pages",
+            "flags": [],
+            "moves": [],
+            "numbers": [],
+            "looked_further": False,
+            "not_found": False,
+            "cited": [],
+            "sources": [],
+            "model": self.writer.model,
+            "first_attempt": None,
+            "timing": {"total_s": round(time.time() - started, 1)},
         }
 
 

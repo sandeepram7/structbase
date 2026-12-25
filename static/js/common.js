@@ -22,6 +22,12 @@ export function makeLink(text, href, className) {
   return link;
 }
 
+// Puts a view's current link in the address bar, and in its tab so that coming back returns to it.
+export function setAddress(tab, view, address) {
+  byId(tab).href = address;
+  if (!byId(view).hidden) history.replaceState(null, "", address);
+}
+
 // One titled part of a sheet
 export function makePart(title, ...children) {
   return make("div", "part", title ? make("h2", "", title) : null, ...children);

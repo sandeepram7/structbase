@@ -2,13 +2,16 @@
 // model's own words before any check.
 
 import { byId, callServer, make, makeButton, makeLink, makePart, passageTitle } from "./common.js";
-import { openPassage } from "./scan.js";
+import { closePage, viewerFor } from "./scan.js";
+
+const openPassage = viewerFor("auditView");
 
 const OUTCOMES = {
   verified: "Every number in the answer is in the passage it cites, or was in the question.",
   corrected: "A number was in a different passage than the one cited, so that passage was added as a source.",
   unverified: "At least one number is in none of the passages, or no passage was cited, so the answer was hidden.",
-  not_found: "The model said the passages do not answer the question. Nothing was made up to fill the gap.",
+  pages: "The model worked out which topics were meant. The pages were then found by searching every passage of the three books.",
+  not_found: "The model said the passages do not answer the question.",
 };
 const SEARCHES = { exact: "exact number", keyword: "same words", meaning: "similar meaning" };
 
@@ -17,7 +20,8 @@ const makeTable = (headings, rows) => make("div", "", make("table", "",
   make("tbody", "", ...rows.map(cells => make("tr", "", ...cells.map(cell => make("td", "", cell)))))));
 
 function numberOrigin(number, cited) {
-  if (number.in_question) return "Typed in the question";
+  if (number.in_question) return "In the question";
+  if (number.calculated) return `Calculated: ${number.calculated}. The result was recomputed by code`;
   const citedIn = number.found_in.filter(passage => cited.includes(passage));
   if (citedIn.length) return `In passage ${citedIn.join(", ")}, which is cited`;
   return "In none of the passages";
@@ -29,6 +33,7 @@ const foundBy = passage => Object.entries(passage.found_by)
 export async function openAudit(id) {
   const view = byId("auditView");
   view.replaceChildren();
+  closePage("auditView");
   let result, record;
   try {
     const key = encodeURIComponent(id);
@@ -56,16 +61,20 @@ export async function openAudit(id) {
   }
   const when = new Date(record.time_utc).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+  const topics = result.page_list && makeTable(["Topic", "Words searched for", "Pages"],
+    result.page_list.topics.map((topic, index) => [topic.name, topic.names.join(", "), String(result.page_list.counts[index])]));
+
   view.replaceChildren(make("article", "sheet",
     make("div", "answer-top", makeLink("Back to the answer", `#/answer/${id}`, "small"),
-      make("p", "sentence large", result.question), make("p", "muted small", `Answered ${when}, record ${id}`)),
+      make("p", "sentence large", result.question),
+      result.typed !== result.question ? make("p", "muted", `Typed as a follow-up: "${result.typed}". The model wrote it out as the full question above.`) : null, make("p", "muted small", `Answered ${when}, record ${id}`)),
     makePart("Result of the check", make("p", "", OUTCOMES[result.status])),
-    makePart("Every number in the answer", numbers),
-    makePart(result.looked_further ? "Passages read, ranked after the first 5" : "Passages read", passages),
-    makePart("The model's own words, before the check", ...raw),
+    topics ? makePart("What was searched for", topics) : makePart("Every number in the answer", numbers),
+    topics ? null : makePart(result.looked_further ? "Passages read, ranked after the first 5" : "Passages read", passages),
+    topics ? null : makePart("The model's own words, before the check", ...raw),
     makePart("Models and time",
-      make("p", "", `${record.answer_model} wrote the answer and ${record.embedding_model} helped the search. Both run on this server and have no internet access.`),
-      make("p", "", `${Math.round(record.timing.total_s)} seconds in total, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written.`),
+      make("p", "", `${record.answer_model} ${topics ? "understood the request" : "wrote the answer"} and ${record.embedding_model} helped the search.`),
+      make("p", "", `${Math.round(record.timing.total_s)} seconds in total${topics ? "" : `, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written`}.`),
       make("p", "", makeLink("The same record as data (JSON)", `/api/record/${id}`)))));
   if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1]);
 }

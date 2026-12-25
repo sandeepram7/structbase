@@ -15,7 +15,7 @@ ROWS = [
     ["72.0 X 72.0 X 4.8", "72.0", "4.8", "9.66"],
     ["91.5 X 91.5 X 4.8", "91.5", "4.8", "12.70"],
 ]
-table = {"id": "t", "type": "table", "rows": ROWS, "text": ""}
+table = {"id": "t", "type": "table", "title": "", "rows": ROWS, "text": ""}
 
 assert find_headline(QUESTION, ANSWER) == "9.66 kg/m"
 assert find_headline("How long before backfilling?", "14 days [1]") == "14 days"
@@ -31,6 +31,9 @@ assert proof["value_column"] == 3 and proof["mixed"]  # a row the OCR mixed up i
 
 text = "Bricks are made of clay. The backfill is placed after 14 days of curing. Drains follow."
 assert find_quote("Backfill is placed after 14 days [1].", text) == "The backfill is placed after 14 days of curing."
+assert proof["unprinted_unit"] == "kg/m"  # the table prints bare numbers
+with_unit = {**table, "text": "| Designation | Weight (kg/m) |"}
+assert find_evidence(QUESTION, ANSWER, with_unit, {})["unprinted_unit"] is None
 table["rows"] = [["1 kg", "= 2.204 62", "Lb (avoir.)"], ["1 kg/s", "= 2.204 62", "lb/s"]]
 assert find_answer_row("How many pounds in one kilogram?", "1 kg = 2.204 62 lb (avoir.) [1]", table) == 0
 assert find_headline("How many pounds in one kilogram?", "1 kg = 2.204 62 lb (avoir.) [1]") == "2.204 62 lb"

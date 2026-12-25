@@ -68,8 +68,13 @@ def main() -> None:
     assert check_answer(question, steps, passages)["status"] == "verified"
     assert list(extract_numbers("ninety-seven percent, two coats, twenty one days").values()) == [97.0, 2.0, 21.0]
 
-
-print("checker self-test passed")
+    # a calculation passes when its inputs are known and the arithmetic is right
+    weight = [make_passage("Weight 8.22")]
+    result = check_answer("weight of 12 metres?", "12 × 8.22 = 98.64 kg [1].", weight)
+    assert result["status"] == "verified" and result["numbers"][-1]["calculated"] == "12 × 8.22", result
+    assert check_answer("weight of 12 metres?", "12 × 8.22 = 99.64 kg [1].", weight)["status"] == "unverified"
+    assert check_answer("weight of 12 metres?", "12 × 7.5 = 90 kg [1].", weight)["status"] == "unverified"
+    print("checker self-test passed")
 
 
 if __name__ == "__main__":

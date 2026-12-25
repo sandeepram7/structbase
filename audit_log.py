@@ -28,6 +28,9 @@ class AuditLog:
             "record_id": record_id,
             "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
             "question": result["question"],
+            "typed": result["typed"],
+            "after": result["after"],
+            "page_request": result["page_request"],
             "answer_shown": result["answer"],
             "checker_status": result["status"],
             "cited": result["cited"],
@@ -46,6 +49,14 @@ class AuditLog:
         with self.lock, open(self.path, "a", encoding="utf-8") as file:
             file.write(line + "\n")
         return record_id
+
+    def conversation(self, record_id: str, longest: int) -> list[dict]:
+        """A record and the ones it followed on from, oldest first."""
+        records = []
+        while record_id and len(records) < longest and (record := self.find(record_id)):
+            records.insert(0, record)
+            record_id = record.get("after")
+        return records
 
     def find(self, record_id: str) -> dict | None:
         """One record by its id, or None."""

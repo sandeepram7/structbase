@@ -1,6 +1,6 @@
 """Rows marked on the scan sit where the table is, in order. Needs parsed/ and index/, no LLM.
 
-  python tests/test_table_positions.py"""
+python tests/test_table_positions.py"""
 
 import json
 import sys

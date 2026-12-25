@@ -1,0 +1,226 @@
+{
+ "_about": "Follow-up test. 'needs' must all appear in the full question; 'same': true means a new topic that must come back unchanged; 'answer' lists what the final answer must contain, read from the book by eye or taken from questions.json.",
+ "conversations": [
+  {
+   "question": "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?",
+   "answer": "9.66 kg/m [1].",
+   "follow_ups": [
+    {
+     "message": "and for 4.0 mm?",
+     "needs": [
+      "72",
+      "4.0",
+      "weight",
+      "hollow"
+     ],
+     "answer": [
+      "8.22"
+     ]
+    },
+    {
+     "message": "what about 91.5 x 91.5 x 4.5?",
+     "needs": [
+      "91.5",
+      "4.5",
+      "weight",
+      "hollow"
+     ],
+     "answer": [
+      "11.88"
+     ]
+    },
+    {
+     "message": "What is its moment of inertia?",
+     "needs": [
+      "72",
+      "4.8",
+      "hollow",
+      "inertia"
+     ],
+     "answer": [
+      "90.31"
+     ]
+    },
+    {
+     "message": "How long must concrete be in place before backfill is put against an abutment?",
+     "same": true,
+     "answer": [
+      "14"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "How long must concrete or masonry be in place before backfill is put against an abutment?",
+   "answer": "14 days [1]",
+   "follow_ups": [
+    {
+     "message": "what material should be used for it?",
+     "needs": [
+      "material",
+      "backfill"
+     ],
+     "answer": [
+      "granular"
+     ]
+    },
+    {
+     "message": "What sizes do flush valves come in?",
+     "same": true,
+     "answer": [
+      "32",
+      "40"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "What sizes do flush valves come in?",
+   "answer": "Flush valves come in two sizes, 32 mm (more common) and 40 mm [1].",
+   "follow_ups": [
+    {
+     "message": "which one is more common?",
+     "needs": [
+      "common",
+      "flush valve"
+     ],
+     "answer": [
+      "32"
+     ]
+    },
+    {
+     "message": "How many pounds are there in one kilogram?",
+     "same": true,
+     "answer": [
+      "2.204"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Which type of polyester is most important for building purposes?",
+   "answer": "Unsaturated polyesters are the most important polyester for building purposes [1].",
+   "follow_ups": [
+    {
+     "message": "what are they used for?",
+     "needs": [
+      "polyester",
+      "used"
+     ],
+     "answer": [
+      "reinforced"
+     ]
+    },
+    {
+     "message": "Explain clause 3.9.7",
+     "same": true,
+     "answer": [
+      "overturning"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "What does an EPABX do?",
+   "answer": "An EPABX connects outside telephone lines and lets all extension phones talk through BSNL's network [1].",
+   "follow_ups": [
+    {
+     "message": "what does it stand for?",
+     "needs": [
+      "epabx",
+      "stand"
+     ],
+     "answer": [
+      "exchange"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "Which flat glass has replaced sheet glass and plate glass?",
+   "answer": "Float glass has replaced sheet glass and plate glass [2].",
+   "follow_ups": [
+    {
+     "message": "why?",
+     "needs": [
+      "float glass",
+      "replace"
+     ],
+     "answer": [
+      "cheap"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "At what scale is the setting out plan of the foundations prepared?",
+   "answer": "The setting out plan is prepared on a scale of 1:50 [1].",
+   "follow_ups": [
+    {
+     "message": "who won the cricket world cup in 2024?",
+     "same": true,
+     "answer": [
+      "NOT FOUND"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "give me the pages that talk about hollow steel sections",
+   "answer": "26 pages mention hollow steel sections.",
+   "follow_ups": [
+    {
+     "message": "what about stainless steel?",
+     "needs": [
+      "pages",
+      "stainless steel"
+     ],
+     "without": "hollow",
+     "answer": [
+      "57 pages"
+     ]
+    }
+   ]
+  },
+  {
+   "before": [
+    {
+     "question": "give me the pages that talk about hollow steel sections",
+     "answer": "26 pages mention hollow steel sections."
+    }
+   ],
+   "question": "give me the pages that talk about stainless steel",
+   "answer": "57 pages mention stainless steel.",
+   "follow_ups": [
+    {
+     "message": "now I need pages that talk about both of these",
+     "needs": [
+      "both",
+      "hollow",
+      "stainless"
+     ],
+     "answer": [
+      "mention both hollow"
+     ]
+    }
+   ]
+  },
+  {
+   "question": "What is the weight per metre of a 72 x 72 x 4.0 mm square hollow steel section?",
+   "answer": "8.22 kg/m [1].",
+   "follow_ups": [
+    {
+     "message": "how much would 12 metres weigh?",
+     "needs": [
+      "12",
+      "72",
+      "4.0"
+     ],
+     "answer": [
+      "98.64"
+     ]
+    }
+   ]
+  }
+ ]
+}

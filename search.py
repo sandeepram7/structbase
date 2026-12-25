@@ -138,6 +138,22 @@ class SearchIndex:
         in_title = lambda table: sum(word.lower() in table["title"].lower() for word in words)  # noqa: E731
         return sorted(tables, key=in_title, reverse=True)
 
+    def find_mentions(self, expression: str) -> list[tuple[dict, bool]]:
+        """Every piece matching an FTS expression, and whether its own title matches too."""
+        if not expression:
+            return []
+        rows = self.db.execute(
+            "select json from fts join units on units.rowid = fts.rowid where fts match ? order by units.rowid",
+            (expression,),
+        ).fetchall()
+        units = [json.loads(row[0]) for row in rows]
+        titles = sqlite3.connect(":memory:")  # the same word rules, applied to the titles alone
+        titles.execute("create virtual table t using fts5(title, tokenize='porter unicode61')")
+        titles.executemany("insert into t(rowid, title) values (?, ?)", enumerate(unit["title"] for unit in units))
+        in_title = {row[0] for row in titles.execute("select rowid from t where t match ?", (expression,))}
+        titles.close()
+        return [(unit, number in in_title) for number, unit in enumerate(units)]
+
     def find_related(self, unit: dict) -> tuple[list[str], list[dict]]:
         """The IS codes a passage names, and the other places in the books that name the same ones.
         A passage naming many codes is a list of standards, not about any of them, so it gets none."""

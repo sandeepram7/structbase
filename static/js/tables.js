@@ -1,7 +1,9 @@
 // Find a table: look one up by a few words, filter its rows, see the row on the scan. No LLM involved.
 
 import { byId, callServer, copyText, make, makeButton, makeLink, passageTitle, plural, untitledTable } from "./common.js";
-import { openPassage, rowMarks } from "./scan.js";
+import { closePage, rowMarks, viewerFor } from "./scan.js";
+
+const openPassage = viewerFor("tablesView");
 
 const results = byId("tableResults");
 const tableBox = byId("table");
@@ -12,6 +14,7 @@ export async function findTables(query) {
   byId("tableQuery").value = query;
   tableBox.replaceChildren();
   results.replaceChildren();
+  closePage("tablesView");
   if (!query) return;
   const tables = await callServer(`/api/tables?q=${encodeURIComponent(query)}`);
   if (request !== latest) return;

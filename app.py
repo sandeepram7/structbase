@@ -11,6 +11,7 @@ Endpoints only: the work is done by AnswerPipeline and PageRenderer."""
 import csv
 import io
 import logging
+import re
 
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse
@@ -21,6 +22,8 @@ from answer_writer import estimate_answer_seconds, make_passage_label
 from audit_log import AuditLog
 from config_loader import PROJECT_DIR, load_config
 from evidence import find_evidence, find_headline, find_proof_number, load_table_positions
+from follow_up import complete_question
+from page_finder import ASKS_FOR_PLACES, find_pages
 from page_renderer import PageRenderer
 from pipeline import AnswerPipeline
 
@@ -30,8 +33,10 @@ logger = logging.getLogger(__name__)
 
 # What an answer response copies as it is from a pipeline result
 RESULT_FIELDS = (
-    "question", "answer", "status", "flags", "moves", "numbers", "cited", "timing", "looked_further",
+    "question", "typed", "after", "answer", "status", "flags", "moves", "numbers", "cited", "timing", "looked_further",
 )  # fmt: skip
+
+LONGEST_CONVERSATION = 30  # answers opened by one link
 
 pipeline = AnswerPipeline()
 table_positions = load_table_positions()
@@ -50,11 +55,26 @@ app = FastAPI(title="Railway civil engineering books: ask a question")
 class Question(BaseModel):
     q: str = Field(min_length=CONFIG["question_min_chars"], max_length=CONFIG["question_max_chars"])
     look_further: bool = False  # read the passages ranked after the first 5
+    # For a follow-up: q is the full question from /api/understand. Both are kept in the audit record
+    typed: str | None = Field(None, max_length=CONFIG["question_max_chars"])
+    after: str | None = Field(None, max_length=32)  # the record id of the answer it follows
+
+
+class FollowUp(BaseModel):
+    message: str = Field(min_length=1, max_length=CONFIG["question_max_chars"])
+    after: str = Field(max_length=32)
+
+
+class CompleteQuestion(BaseModel):
+    question: str
 
 
 def display_label(unit: dict) -> str:
     """The label the LLM sees, tidied for people: "clause Appendix 19.13" -> "Appendix 19.13"."""
-    return make_passage_label(unit).replace("clause Appendix", "Appendix")
+    label = make_passage_label(unit).replace("clause Appendix", "Appendix")
+    if any(page is not None and page < 1 for page in unit["printed_pages"]):  # before the book's page 1
+        label = re.sub(r"page [-\d, ]+$", f"PDF page {unit['pdf_pages'][0]}", label)
+    return label
 
 
 class Passage(BaseModel):
@@ -74,6 +94,8 @@ class Passage(BaseModel):
     @classmethod
     def from_unit(cls, unit: dict) -> "Passage":
         fields = {name: unit[name] for name in cls.model_fields if name in unit}
+        if fields["title"]:  # some headings were cut at a colon: "Hollow Sections (RHS/SHS) (IS"
+            fields["title"] = re.sub(r"\s*\([^()]*$", "", fields["title"]) or fields["title"]
         return cls(**fields, label=display_label(unit))
 
 
@@ -82,12 +104,39 @@ class SearchResponse(BaseModel):
     estimate_s: int  # how long the answer will take on the live server
 
 
+class Topic(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    names: list[str] = Field(min_length=1, max_length=10)
+
+
+class PageRequest(BaseModel):
+    topics: list[Topic] = Field(min_length=1, max_length=4)
+    together: bool = False
+
+
+class FoundPage(BaseModel):
+    in_title: bool  # the topic is in a heading, not only mentioned
+    passages: list[Passage]
+
+
+class PageList(BaseModel):
+    topics: list[dict]  # name, and the names searched for
+    counts: list[int]  # pages per topic
+    together: bool
+    pages: list[FoundPage]
+    other_words: list[FoundPage]  # close in meaning, but without the names searched for
+    near: list[FoundPage]  # when no page has both topics: pages of each that lie close together
+
+
 class AnswerResponse(BaseModel):
     question: str
+    typed: str  # what the engineer wrote: differs from the question for a follow-up
+    after: str | None
     answer: str
     status: str
     headline: str | None  # "9.66 kg/m", when the answer is one value
     proof: int | None  # the cited passage to open first: 2 is sources[1]
+    page_list: PageList | None  # for "which pages mention ..."
     evidence: dict | None  # where that passage proves the answer (see evidence.py)
     standards: list[str]
     related: list[Passage]
@@ -105,6 +154,7 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
     """Everything the page shows for an answer, whether it was written now or read from the audit log."""
     headline = proof = evidence = None
     standards, related = [], []
+    page_list = make_page_list(result["page_request"]) if result["page_request"] else None
     if result["cited"] and result["status"] in ("verified", "corrected"):
         proof = find_proof_number(result["answer"], result["cited"], result["moves"])
         passage = result["sources"][proof - 1]
@@ -114,6 +164,7 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
     return AnswerResponse(
         **{name: result[name] for name in RESULT_FIELDS},
         headline=headline,
+        page_list=page_list,
         proof=proof,
         evidence=evidence,
         standards=standards,
@@ -123,38 +174,94 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
     )
 
 
+@app.post("/api/pages")
+def pages(request: PageRequest) -> PageList:
+    """Every page that mentions the given names. No LLM: for other software, and for the engineer's own names."""
+    return make_page_list(request.model_dump())
+
+
+def make_page_list(page_request: dict) -> PageList:
+    found = find_pages(pipeline.index, page_request)
+    for group in ("pages", "other_words", "near"):
+        found[group] = [
+            FoundPage(in_title=page["in_title"], passages=[Passage.from_unit(unit) for unit in page["units"]])
+            for page in found[group]
+        ]
+    return PageList(**found)
+
+
+@app.post("/api/understand")
+def understand(follow_up: FollowUp) -> CompleteQuestion:
+    """A follow-up as a full question: "and for 4.0 mm?" -> "What is the weight per metre of ..."."""
+    earlier = [
+        # An answer that failed the check must not feed its numbers into the next question
+        {"question": record["question"], "answer": record["answer_shown"] if is_usable(record) else "not found"}
+        for record in audit_log.conversation(follow_up.after, CONFIG["earlier_questions_read"])
+    ]
+    try:
+        question = complete_question(pipeline.writer, follow_up.message, earlier, CONFIG["question_max_chars"])
+    except OSError as error:
+        raise HTTPException(503, f"The language model is not reachable: {error}") from error
+    return CompleteQuestion(question=question)
+
+
+def is_usable(record: dict) -> bool:
+    return record["checker_status"] in ("verified", "corrected", "pages")
+
+
 @app.post("/api/search")
 def search(question: Question) -> SearchResponse:
     results = pipeline.find_passages(question.q, question.look_further)
+    is_list = ASKS_FOR_PLACES.search(question.q)  # counted by code over the whole books: quick
+    messages = pipeline.writer.first_messages(question.q, results)
     return SearchResponse(
         sources=[Passage.from_unit(result) for result in results],
-        estimate_s=estimate_answer_seconds(pipeline.writer.first_messages(question.q, results)),
+        estimate_s=CONFIG["page_list_seconds"] if is_list else estimate_answer_seconds(messages),
     )
 
 
 @app.post("/api/answer")
 def answer(question: Question) -> AnswerResponse:
     try:
-        result = pipeline.answer(question.q, question.look_further)
+        result = pipeline.answer(question.q, question.look_further, find_known_topics(question.after))
     except OSError as error:  # Ollama is down or timed out
         raise HTTPException(503, f"The language model is not reachable: {error}") from error
+    result |= {"typed": question.typed or question.q, "after": question.after}
     record_id = audit_log.record(result)
     logger.info("answered in %.1f s, %s, record %s", result["timing"]["total_s"], result["status"], record_id)
     return make_response(result, record_id)
 
 
+def find_known_topics(record_id: str | None) -> list[dict]:
+    earlier = audit_log.conversation(record_id, LONGEST_CONVERSATION) if record_id else []
+    return [topic for record in earlier if record.get("page_request") for topic in record["page_request"]["topics"]]
+
+
 @app.get("/api/answer/{record_id}")
 def saved_answer(record_id: str) -> AnswerResponse:
     """An earlier answer, rebuilt from the audit log: a link to an answer opens at once."""
-    entry = audit_record(record_id)
+    return rebuild_answer(audit_record(record_id))
+
+
+@app.get("/api/conversation/{record_id}")
+def conversation(record_id: str) -> list[AnswerResponse]:
+    """An answer and the ones before it in the same conversation, oldest first."""
+    audit_record(record_id)  # 404 when the link is wrong
+    return [rebuild_answer(entry) for entry in audit_log.conversation(record_id, LONGEST_CONVERSATION)]
+
+
+def rebuild_answer(entry: dict) -> AnswerResponse:
     sources = [
         {**pipeline.index.get_unit_by_name(passage["id"]), "found_by": passage["found_by"]}
         for passage in entry["passages"]
     ]
     result = {
         "question": entry["question"],
+        "typed": entry.get("typed") or entry["question"],
+        "after": entry.get("after"),
         "answer": entry["answer_shown"],
         "status": entry["checker_status"],
+        "page_request": entry.get("page_request"),
         "flags": entry["checker_flags"],
         "moves": entry["citations_added_by_checker"],
         "numbers": entry.get("numbers_checked", []),  # not in records from before this field existed
@@ -163,7 +270,7 @@ def saved_answer(record_id: str) -> AnswerResponse:
         "timing": entry["timing"],
         "sources": sources,
     }
-    return make_response(result, record_id)
+    return make_response(result, entry["record_id"])
 
 
 @app.get("/api/record/{record_id}")

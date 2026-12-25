@@ -94,10 +94,14 @@ export function makeRowStrip(passage, position, row, valueColumn) {
 
 // ---------- The viewer ----------
 
-let viewing = null;  // { book, page, passage, placed, note }
+// Each view (questions, tables, audit) keeps the page it had open, so coming back shows it again.
+const pages = {};  // view -> { book, page, passage, placed, note }
+let activeView = null;
 
-function show({ book, page, passage, placed, note }) {
-  viewing = { book, page, passage, placed, note };
+function show(view, state) {
+  pages[view] = state;
+  if (view !== activeView) return;  // an answer that finishes while another view is open waits its turn
+  const { book, page, passage, placed, note } = state;
   const marks = page === placed.page ? placed.marks : passage.boxes.filter(box => box.page === page);
   const printed = passage.printed_pages[passage.pdf_pages.indexOf(page)];
   byId("viewerTitle").textContent = `Part ${book.slice(-1)}, ${printed ? `page ${printed}` : `PDF page ${page}`}`;
@@ -119,16 +123,22 @@ function show({ book, page, passage, placed, note }) {
 }
 
 // Opens a passage's page. `placed` marks one row; without it the whole passage is marked.
-export function openPassage(passage, { placed, note = "Source marked in yellow", scrollTo = false } = {}) {
+export const viewerFor = view => (passage, { placed, note = "Source marked in yellow", scrollTo = false } = {}) => {
   placed = placed || passageMarks(passage);
-  show({ book: passage.book, page: placed.page, passage, placed, note });
+  show(view, { book: passage.book, page: placed.page, passage, placed, note });
   if (scrollTo && window.innerWidth <= 1000) byId("viewer").scrollIntoView({ block: "start" });
+};
+
+export function closePage(view) {
+  delete pages[view];
+  if (view === activeView) byId("viewer").hidden = true;
 }
 
-export function clearViewer() {
-  viewing = null;
-  byId("viewer").hidden = true;
+export function showViewerOf(view) {
+  activeView = view;
+  if (pages[view]) show(view, pages[view]);
+  else byId("viewer").hidden = true;
 }
 
-byId("previousPage").onclick = () => show({ ...viewing, page: viewing.page - 1 });
-byId("nextPage").onclick = () => show({ ...viewing, page: viewing.page + 1 });
+byId("previousPage").onclick = () => show(activeView, { ...pages[activeView], page: pages[activeView].page - 1 });
+byId("nextPage").onclick = () => show(activeView, { ...pages[activeView], page: pages[activeView].page + 1 });

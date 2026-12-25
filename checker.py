@@ -6,8 +6,13 @@
   not_found   the LLM said the books do not answer this
 
 Numbers from the question itself are allowed (the engineer's own "72 x 72 x 4.8"), and so are the
-clause, table and page numbers in each passage's label. Plain code, no LLM: it cannot make things up."""
+clause, table and page numbers in each passage's label. A result worked out in the open, like
+"12 × 8.22 = 98.64", is recomputed: it passes when its inputs come from the question or the passages
+and the arithmetic is right.
 
+Plain code, no LLM: it cannot make things up."""
+
+import operator
 import re
 
 from answer_writer import NOT_FOUND_REPLY, make_passage_label
@@ -31,7 +36,27 @@ NUMBER_WORD = re.compile(
 CITATION_AFTER_STOP = re.compile(r"\s*([.!?])((?:\s*\[[\d,\s]+\])+)")
 # "1." or "2)" at the start of a line numbers a list item; it is not a fact
 LIST_MARKER = re.compile(r"(?m)^\s*\d{1,2}[.)](?=\s|$)")
+CALCULATION = re.compile(
+    r"(?<![\d.])(\d[\d,]*(?:\.\d+)?)[^\d=+*×x÷/-]{0,20}([+*×x÷/-])\s*(\d[\d,]*(?:\.\d+)?)[^\d=+*×÷]{0,20}=\s*(\d[\d,]*(?:\.\d+)?)"
+)
+OPERATIONS = {"+": operator.add, "-": operator.sub, "÷": operator.truediv, "/": operator.truediv}
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def find_calculations(text: str, known: set) -> dict:
+    """Results of correct calculations on known numbers: {98.64: "12 × 8.22"}. A result may be used in
+    the next calculation."""
+    results = {}
+    for left, sign, right, result in CALCULATION.findall(text):
+        values = [number_value(raw) for raw in (left, right, result)]
+        if not all(isinstance(value, float) for value in values) or not {*values[:2]} <= known | set(results):
+            continue
+        if sign in "÷/" and values[1] == 0:
+            continue
+        decimals = len(result.partition(".")[2])
+        if abs(OPERATIONS.get(sign, operator.mul)(*values[:2]) - values[2]) <= 0.5 * 10**-decimals + 1e-9:
+            results[values[2]] = f"{left} {sign} {right}"
+    return results
 
 
 def find_citations(text: str, passage_count: int) -> list[int]:
@@ -118,6 +143,7 @@ def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
     vouched = numbers_each_passage_vouches_for(passages)
     asked = set(extract_numbers(question).values())
     flags, moves, numbers, checked_text = [], [], [], text
+    calculated = find_calculations(CITATION.sub(" ", text), asked.union(*vouched))
 
     for sentence in SENTENCE_END.split(text):
         sentence_citations = find_citations(sentence, len(passages))
@@ -128,7 +154,11 @@ def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
 
         for raw, value in extract_numbers(claims).items():
             found_in = [number for number in range(1, len(passages) + 1) if value in vouched[number - 1]]
-            numbers.append({"number": raw, "in_question": value in asked, "found_in": found_in})
+            number = {"number": raw, "in_question": value in asked, "found_in": found_in}
+            if value in calculated and value not in asked and not set(found_in) & set(sentence_citations):
+                numbers.append({**number, "calculated": calculated[value]})
+                continue
+            numbers.append(number)
             if value in asked or set(found_in) & set(sentence_citations):
                 continue
             if found_in:

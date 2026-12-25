@@ -12,8 +12,8 @@ from checker import CITATION, GROUPED_DECIMAL, extract_numbers, number_value
 from config_loader import PROJECT_DIR
 
 UNIT = re.compile(
-    r"\s?(%|°C|kg/m³|kg/m²|kg/m|kg|lb|g/cm³|kN/m³|kN/m²|kN/m|kN|N/mm²|N/m²|MPa|GPa|kPa|Pa|W/m²K|mm²|mm|cm²|cm|km/h|km|m³|m²|m"
-    r"|litres?|hours?|days?|weeks?|months?|years?|minutes?|seconds?)(?![\w/²³])"
+    r"\s?(%|°C|kg/m³|kg/m²|kg/m|kg|lb|g/cm³|kN/m³|kN/m²|kN/m|kN|N/mm²|N/m²|MPa|GPa|kPa|Pa|W/m²K|mm⁴|mm³|mm²|mm|cm⁴|cm³|cm²|cm|km/h|km|m³|m²|m"
+    r"|litres?|hours?|days?|weeks?|months?|years?|minutes?|seconds?)(?![\w/²³⁴])"
 )
 WORD = re.compile(r"[a-z]{4,}")
 ANY_WORD = re.compile(r"[a-z]+")  # in a table, "kg" and "lb" tell rows apart
@@ -55,6 +55,23 @@ def find_headline(question: str, answer: str) -> str | None:
     raw = next(iter(numbers))
     match = re.search(rf"(?<![\d.]){re.escape(raw)}(?![\d.]*\d){UNIT.pattern}", text)
     return match.group().strip() if match else None
+
+
+def find_unprinted_unit(question: str, answer: str, passage: dict) -> str | None:
+    """The unit of a table value when neither the table nor the engineer wrote it: some tables print
+    bare numbers, and the model adds "cm⁴" from its own knowledge. The page says so."""
+    written = plain_powers(f"{passage['title']} {passage['text']} {question}")
+    for raw in new_numbers(question, answer):
+        match = re.search(rf"(?<![\d.]){re.escape(raw)}{UNIT.pattern}", answer)
+        if match and re.fullmatch(r"[a-z]{3,}", match.group(1)):
+            continue  # a plain word like "years", which tables shorten in many ways ("yrs")
+        if match and not re.search(rf"(?<![a-z]){re.escape(plain_powers(match.group(1)))}(?![a-z])", written):
+            return match.group(1)
+    return None
+
+
+def plain_powers(text: str) -> str:
+    return text.lower().translate(str.maketrans("²³⁴", "234"))
 
 
 def find_answer_row(question: str, answer: str, passage: dict) -> int | None:
@@ -112,6 +129,7 @@ def find_evidence(question: str, answer: str, passage: dict, positions: dict) ->
         "kind": "row",
         "row": row,
         "cells": passage["rows"][row],
+        "unprinted_unit": find_unprinted_unit(question, answer, passage),
         "value_column": value_columns[0] if len(value_columns) == 1 else None,
         # the OCR mixed two printed rows here: the number may belong to the other one
         "mixed": row in position.get("mixed", []),
