@@ -341,8 +341,8 @@ function renderAnswer(result) {
 
   if (result.status === "not_found") {
     box.replaceChildren(
-      makeVerdict("", "Not found in the books",
-        "None of the 5 closest passages answers this question, so no answer is given."),
+      makeVerdict("", "No answer found",
+        "The 5 passages that best match this question do not answer it. The books may still cover it in other words: try rephrasing, or read the passages below."),
       footer);
     return;
   }
