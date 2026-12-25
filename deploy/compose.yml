@@ -33,7 +33,7 @@ services:
       OLLAMA_KEEP_ALIVE: "-1"             # keep the model loaded: no reload wait after a quiet hour
       OLLAMA_NUM_PARALLEL: "1"            # one answer at a time; each needs a 16k token window
     volumes:
-      - /usr/share/ollama/.ollama/models:/root/.ollama/models   # pulled once on the host, before going offline
+      - ${MODELS_DIR:-/usr/share/ollama/.ollama/models}:/root/.ollama/models   # pulled once on the host, before going offline
     networks: [private]
     restart: unless-stopped
 
