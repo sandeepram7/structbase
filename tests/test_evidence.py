@@ -1,0 +1,41 @@
+"""The proof shown under an answer: the right row, the right value, and nothing when unsure. Needs nothing.
+
+python tests/test_evidence.py"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from evidence import find_answer_row, find_evidence, find_headline, find_proof_number, find_quote  # noqa: E402
+
+QUESTION = "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?"
+ANSWER = "The weight per metre of a 72 x 72 x 4.8 mm square hollow steel section is 9.66 kg/m [1]."
+ROWS = [
+    ["72.0 X 72.0 X 3.2", "72.0", "3.2", "6.71"],
+    ["72.0 X 72.0 X 4.8", "72.0", "4.8", "9.66"],
+    ["91.5 X 91.5 X 4.8", "91.5", "4.8", "12.70"],
+]
+table = {"id": "t", "type": "table", "rows": ROWS, "text": ""}
+
+assert find_headline(QUESTION, ANSWER) == "9.66 kg/m"
+assert find_headline("How long before backfilling?", "14 days [1]") == "14 days"
+assert find_headline("What sizes?", "Two sizes: 32 mm and 40 mm [1].") is None  # more than one value
+assert find_headline("At what scale?", "On a scale of 1:50 [1].") is None  # no unit
+
+assert find_answer_row(QUESTION, ANSWER, table) == 1
+assert find_answer_row(QUESTION, "It is 5.55 kg/m [1].", table) is None  # the new number is in no row
+assert find_answer_row(QUESTION, ANSWER, {**table, "rows": [ROWS[1], ROWS[1]]}) is None  # two rows fit
+
+proof = find_evidence(QUESTION, ANSWER, table, {"t": {"mixed": [1]}})
+assert proof["value_column"] == 3 and proof["mixed"]  # a row the OCR mixed up is flagged
+
+text = "Bricks are made of clay. The backfill is placed after 14 days of curing. Drains follow."
+assert find_quote("Backfill is placed after 14 days [1].", text) == "The backfill is placed after 14 days of curing."
+table["rows"] = [["1 kg", "= 2.204 62", "Lb (avoir.)"], ["1 kg/s", "= 2.204 62", "lb/s"]]
+assert find_answer_row("How many pounds in one kilogram?", "1 kg = 2.204 62 lb (avoir.) [1]", table) == 0
+assert find_headline("How many pounds in one kilogram?", "1 kg = 2.204 62 lb (avoir.) [1]") == "2.204 62 lb"
+assert find_quote("Backfill needs drains, 14 days, clay tests, compaction and a survey [1].", text) is None
+assert find_headline("How long does a well last?", "It may last 50 years or more [1].") is None
+assert find_proof_number("Two kinds [4]. Dry cells [1].", [1, 4], []) == 4
+assert find_proof_number("9.66 [1] [2].", [1, 2], [{"found_in": 2}]) == 2
+print("PASS: evidence")

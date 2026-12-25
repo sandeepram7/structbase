@@ -133,7 +133,12 @@ class AnswerWriter:
 
     def write(self, messages: list[dict]) -> tuple[str, dict]:
         """The answer text and its timing."""
-        self._refuse_if_too_long(messages)
+        # Ollama silently drops the start of a prompt that does not fit, and the start holds the
+        # rules, so a prompt that might not fit is refused instead of sent
+        if not self.fits(messages):
+            raise ValueError(
+                f"prompt too long for the context window (about {estimate_prompt_tokens(messages)} tokens)"
+            )
         options = {"temperature": 0, "num_ctx": CONFIG["context_window_tokens"]}
         if self.cpu_threads:
             options |= {"num_gpu": 0, "num_thread": self.cpu_threads}
@@ -145,10 +150,6 @@ class AnswerWriter:
         return text, summarise_timing(response)
 
     @staticmethod
-    def _refuse_if_too_long(messages: list[dict]) -> None:
-        """Ollama silently drops the start of a prompt that does not fit, and the start holds the
-        rules, so a prompt that might not fit is refused instead of sent."""
+    def fits(messages: list[dict]) -> bool:
         tokens = estimate_prompt_tokens(messages) * CONFIG["token_estimate_margin"]
-        room = CONFIG["context_window_tokens"] - CONFIG["tokens_kept_for_answer"]
-        if tokens > room:
-            raise ValueError(f"prompt too long for the context window (about {tokens:.0f} tokens)")
+        return tokens <= CONFIG["context_window_tokens"] - CONFIG["tokens_kept_for_answer"]

@@ -11,7 +11,10 @@ import time
 
 from answer_writer import AnswerWriter, make_passage_label
 from checker import check_answer
+from config_loader import load_config
 from search import SearchIndex
+
+CONFIG = load_config()
 
 
 class AnswerPipeline:
@@ -19,8 +22,21 @@ class AnswerPipeline:
         self.index = index or SearchIndex()
         self.writer = writer or AnswerWriter()
 
-    def answer(self, question: str) -> dict:
-        passages = self.index.search(question)
+    def find_passages(self, question: str, look_further: bool = False) -> list[dict]:
+        """The 5 best passages, or, when those did not answer, the ones ranked after them."""
+        best = self.index.search(question)
+        if not look_further:
+            return best
+        already_read = {passage["id"] for passage in best}
+        wanted = CONFIG["look_further_passages"]
+        ranked = self.index.search(question, top_k=len(best) + wanted)
+        passages = [passage for passage in ranked if passage["id"] not in already_read][:wanted]
+        while len(passages) > 1 and not self.writer.fits(self.writer.first_messages(question, passages)):
+            passages.pop()  # the lowest ranked goes first
+        return passages
+
+    def answer(self, question: str, look_further: bool = False) -> dict:
+        passages = self.find_passages(question, look_further)
         started = time.time()
 
         messages = self.writer.first_messages(question, passages)
@@ -41,6 +57,8 @@ class AnswerPipeline:
             "status": check["status"],
             "flags": check["flags"],
             "moves": check["moves"],
+            "numbers": check["numbers"],
+            "looked_further": look_further,
             "not_found": check["status"] == "not_found",
             "cited": check["cited"],
             "sources": passages,

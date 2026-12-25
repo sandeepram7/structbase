@@ -66,7 +66,10 @@ def main() -> None:
     # list numbers "1." and "2." are not facts
     steps = "Steps:\n1. Cure it for 7 days [1].\n2. Keep wet [1]."
     assert check_answer(question, steps, passages)["status"] == "verified"
-    print("checker self-test passed")
+    assert list(extract_numbers("ninety-seven percent, two coats, twenty one days").values()) == [97.0, 2.0, 21.0]
+
+
+print("checker self-test passed")
 
 
 if __name__ == "__main__":

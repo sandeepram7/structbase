@@ -20,7 +20,13 @@ THOUSANDS = re.compile(r"\d{1,3}(?:,\d{3})+")
 PLAIN_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 # "two coats" must match "2 coats". "one" is left out: it is mostly a word ("one on the inlet")
 NUMBER_WORDS = ["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"]
-NUMBER_WORD = re.compile(r"\b(?:" + "|".join(NUMBER_WORDS) + r")\b", re.IGNORECASE)
+TENS_WORDS = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+# "ninety-seven" is one number: read as "seven" alone, a wrong "eighty-seven" would pass
+NUMBER_WORD = re.compile(
+    rf"\b(?:(?P<tens>{'|'.join(TENS_WORDS)})(?:[- ](?P<unit>one|{'|'.join(NUMBER_WORDS[:8])}))?"
+    rf"|(?P<small>{'|'.join(NUMBER_WORDS)}))\b",
+    re.IGNORECASE,
+)
 # "...outlet pipes. [1]": the citation belongs to the sentence before the full stop
 CITATION_AFTER_STOP = re.compile(r"\s*([.!?])((?:\s*\[[\d,\s]+\])+)")
 # "1." or "2)" at the start of a line numbers a list item; it is not a fact
@@ -45,6 +51,14 @@ def number_value(raw: str) -> float | str:
     return float(raw) if PLAIN_NUMBER.fullmatch(raw) else raw
 
 
+def number_word_value(match: re.Match) -> float:
+    """ "ninety-seven" -> 97.0 and "two" -> 2.0."""
+    if match["small"]:
+        return float(NUMBER_WORDS.index(match["small"].lower()) + 2)
+    unit = ["one", *NUMBER_WORDS].index(match["unit"].lower()) + 1 if match["unit"] else 0
+    return float((TENS_WORDS.index(match["tens"].lower()) + 2) * 10 + unit)
+
+
 def extract_numbers(text: str) -> dict:
     """Every number in the text, as written -> as a comparable value."""
     numbers = {}
@@ -53,7 +67,7 @@ def extract_numbers(text: str) -> dict:
     for raw in NUMBER.findall(text):
         numbers[raw] = number_value(raw)
     for match in NUMBER_WORD.finditer(text):
-        numbers[match.group()] = float(NUMBER_WORDS.index(match.group().lower()) + 2)
+        numbers[match.group()] = number_word_value(match)
     return numbers
 
 
@@ -82,8 +96,15 @@ def add_citations(sentence: str, passage_numbers: set) -> str:
     return sentence.rstrip(".") + added + full_stop
 
 
-def make_result(status: str, answer: str, cited: list, flags: list | None = None, moves: list | None = None) -> dict:
-    return {"status": status, "answer": answer, "cited": cited, "flags": flags or [], "moves": moves or []}
+def make_result(status: str, answer: str, cited: list, flags=None, moves=None, numbers=None) -> dict:
+    return {
+        "status": status,
+        "answer": answer,
+        "cited": cited,
+        "flags": flags or [],
+        "moves": moves or [],
+        "numbers": numbers or [],
+    }
 
 
 def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
@@ -96,7 +117,7 @@ def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
 
     vouched = numbers_each_passage_vouches_for(passages)
     asked = set(extract_numbers(question).values())
-    flags, moves, checked_text = [], [], text
+    flags, moves, numbers, checked_text = [], [], [], text
 
     for sentence in SENTENCE_END.split(text):
         sentence_citations = find_citations(sentence, len(passages))
@@ -106,9 +127,10 @@ def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
         citations_to_add = set()
 
         for raw, value in extract_numbers(claims).items():
-            if value in asked or any(value in vouched[number - 1] for number in sentence_citations):
-                continue
             found_in = [number for number in range(1, len(passages) + 1) if value in vouched[number - 1]]
+            numbers.append({"number": raw, "in_question": value in asked, "found_in": found_in})
+            if value in asked or set(found_in) & set(sentence_citations):
+                continue
             if found_in:
                 moves.append({"number": raw, "cited": sentence_citations, "found_in": found_in[0]})
                 citations_to_add.add(found_in[0])
@@ -124,4 +146,4 @@ def check_answer(question: str, answer_text: str, passages: list[dict]) -> dict:
         status = "corrected"
     else:
         status = "verified"
-    return make_result(status, checked_text, find_citations(checked_text, len(passages)), flags, moves)
+    return make_result(status, checked_text, find_citations(checked_text, len(passages)), flags, moves, numbers)

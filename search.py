@@ -113,6 +113,44 @@ class SearchIndex:
         row = self.db.execute("select json from units where rowid=?", (unit_id,)).fetchone()
         return json.loads(row[0])
 
+    def get_unit_by_name(self, name: str) -> dict | None:
+        """A unit by its own id, like "part1-t06533"."""
+        row = self.db.execute("select json from units where id=?", (name,)).fetchone()
+        return json.loads(row[0]) if row else None
+
+    def find_tables(self, query: str) -> list[dict]:
+        """Tables for a few typed words, best first. No LLM and no embedding: it answers at once.
+        Tables holding every word come first, then those with the words in their title."""
+        words = re.findall(r"[A-Za-z0-9]+", query)
+        for joiner in (" AND ", " OR "):  # any word is enough only when no table has them all
+            match = joiner.join(f'"{word}"' for word in words)
+            rows = (
+                words
+                and self.db.execute(
+                    "select json from fts join units on units.rowid = fts.rowid"
+                    " where fts match ? and type = 'table' order by bm25(fts) limit ?",
+                    (match, CONFIG["tables_listed"]),
+                ).fetchall()
+            )
+            if rows:
+                break
+        tables = [json.loads(row[0]) for row in rows or []]
+        in_title = lambda table: sum(word.lower() in table["title"].lower() for word in words)  # noqa: E731
+        return sorted(tables, key=in_title, reverse=True)
+
+    def find_related(self, unit: dict) -> tuple[list[str], list[dict]]:
+        """The IS codes a passage names, and the other places in the books that name the same ones.
+        A passage naming many codes is a list of standards, not about any of them, so it gets none."""
+        codes = [ref for ref in unit.get("refs", []) if ref.startswith("IS")]
+        if not codes or len(codes) > CONFIG["most_codes_for_related"]:
+            return [], []
+        condition = " or ".join("refs || ' ' like ?" for _ in codes)
+        rows = self.db.execute(
+            f"select json from units where ({condition}) and id != ? and type != 'figure' limit ?",
+            (*(f"%{code} %" for code in codes), unit["id"], CONFIG["related_listed"]),
+        )
+        return codes, [json.loads(row[0]) for row in rows]
+
     def all_units(self) -> list[dict]:
         return [json.loads(row[0]) for row in self.db.execute("select json from units")]
 

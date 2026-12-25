@@ -11,6 +11,6 @@ ssh_opts="-o StrictHostKeyChecking=accept-new"  # a new VM has a new key and oft
 
 ssh $ssh_opts "$host" 'mkdir -p ~/fabrik/index'
 git archive HEAD | ssh $ssh_opts "$host" 'tar -x -C ~/fabrik'
-scp $ssh_opts index/units.db index/emb.npy "$host":~/fabrik/index/
+scp $ssh_opts index/units.db index/emb.npy index/table_positions.json "$host":~/fabrik/index/
 scp $ssh_opts ./*.pdf "$host":~/fabrik/
 ssh $ssh_opts "$host" 'sh ~/fabrik/deploy/setup_vm.sh'

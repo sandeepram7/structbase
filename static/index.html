@@ -3,506 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ask the Railway Civil Engineering Books</title>
+<title>Railway civil engineering books</title>
 <link rel="icon" href="data:,">
-<style>
-  /* Fonts are served from this site, so the page makes no outside requests. Barlow: SIL Open Font Licence (fonts/OFL.txt). */
-  @font-face { font-family: "Barlow"; font-weight: 400; font-display: swap; src: url("fonts/barlow-400.woff2") format("woff2"); }
-  @font-face { font-family: "Barlow"; font-weight: 500; font-display: swap; src: url("fonts/barlow-500.woff2") format("woff2"); }
-  @font-face { font-family: "Barlow"; font-weight: 600; font-display: swap; src: url("fonts/barlow-600.woff2") format("woff2"); }
-
-  :root {
-    --paper: #f4f6f7;
-    --surface: #ffffff;
-    --ink: #1b2433;
-    --muted: #5b6675;
-    --line: #d5dbe1;
-    --accent: #1f3a5f;
-    --verified: #1e7a46;
-    --corrected: #a86a00;
-    --unverified: #b42318;
-    --ui-font: "Barlow", system-ui, "Segoe UI", sans-serif;
-    --book-font: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;  /* passages are quotes from a printed book */
-  }
-
-  /* Base */
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 17px/1.5 var(--ui-font); color: var(--ink); background: var(--paper); }
-  button { font: inherit; color: inherit; cursor: pointer; }
-  a { color: var(--accent); text-underline-offset: 3px; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .hidden { display: none !important; }
-
-  /* Header */
-  header { background: var(--accent); color: #fff; padding: 14px 24px; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
-  header p { margin: 2px 0 0; font-size: 15px; color: #d6dee8; max-width: 70ch; }
-
-  /* Two columns: question and answer on the left, the book page on the right */
-  main { display: grid; grid-template-columns: minmax(0, 36rem) minmax(0, 1fr); gap: 24px; padding: 20px 24px 48px; align-items: start; }
-  @media (max-width: 960px) {
-    main { grid-template-columns: 1fr; padding: 16px; }
-    #viewer { position: static; max-height: none; }
-  }
-
-  /* Question form */
-  #ask { display: flex; gap: 8px; align-items: flex-start; }
-  #q { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 10px 12px; border: 1px solid #aeb8c2; border-radius: 6px; background: var(--surface); resize: none; line-height: 1.35; }
-  #go { padding: 10px 20px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; }
-  #go:disabled { opacity: .55; cursor: wait; }
-  .examples { margin: 10px 0 20px; font-size: 15px; color: var(--muted); }
-  .examples ul { margin: 4px 0 0; padding: 0; list-style: none; }
-  .examples button { border: 0; background: none; padding: 2px 0; text-align: left; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
-
-  /* Panels */
-  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin-bottom: 16px; }
-  .panel h2 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
-  .note { font-size: 14px; color: var(--muted); margin: 8px 0 0; }
-
-  /* The checker's verdict: a coloured bar and a plain sentence */
-  .verdict { border-left: 4px solid var(--muted); padding: 2px 0 2px 10px; margin-bottom: 12px; }
-  .verdict strong { display: block; font-weight: 600; }
-  .verdict span { font-size: 15px; color: var(--muted); }
-  .verdict.verified { border-color: var(--verified); } .verdict.verified strong { color: var(--verified); }
-  .verdict.corrected { border-color: var(--corrected); } .verdict.corrected strong { color: var(--corrected); }
-  .verdict.unverified { border-color: var(--unverified); } .verdict.unverified strong { color: var(--unverified); }
-  .answer { white-space: pre-wrap; font-size: 17px; }
-  .cite { border: 1px solid var(--accent); border-radius: 4px; background: #e9eff6; color: var(--accent); padding: 0 5px; margin: 0 1px; font-size: 14px; font-weight: 600; }
-  .answer-actions { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; }
-  .small-button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
-  .show-anyway { margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 4px 12px; }
-
-  /* Passages */
-  .passages { list-style: none; margin: 0; padding: 0; }
-  .passage { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 0 8px; padding: 12px 0; border-top: 1px solid var(--line); }
-  .passage:first-child { border-top: 0; padding-top: 4px; }
-  .passage.not-cited .number { color: var(--muted); }
-  .passage .number { font-size: 20px; font-weight: 600; color: var(--accent); line-height: 1.2; }
-  .passage .label { font-weight: 600; }
-  .passage .title { font-size: 15px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .passage .actions { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  .passage .actions button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
-  .passage details { grid-column: 2; margin-top: 6px; }
-  .passage summary { cursor: pointer; font-size: 14px; color: var(--accent); }
-  .book-text { position: relative; font: 15px/1.6 var(--book-font); margin-top: 6px; max-height: 340px; overflow: auto; }
-  .book-text p { margin: 0 0 8px; white-space: pre-wrap; }
-  .book-text table { border-collapse: collapse; font: 14px/1.4 var(--ui-font); }
-  .book-text th, .book-text td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
-  .book-text th { background: var(--paper); font-weight: 600; position: sticky; top: 0; }  /* column names stay visible while scrolling */
-  .book-text tr.answer-row td { background: #fff1b8; font-weight: 600; }  /* yellow means "the answer", as on the page image */
-
-  /* Book page viewer */
-  #viewer { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
-  #viewer .where { font-size: 15px; color: var(--muted); margin: 0 0 8px; }
-  .page-nav { display: flex; gap: 6px; margin-bottom: 8px; }
-  #tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-  #tabs button { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 2px 10px; font-size: 14px; }
-  #tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .page { position: relative; border: 1px solid var(--line); }
-  .page img { display: block; width: 100%; height: auto; }
-  .highlight { position: absolute; background: rgba(255, 210, 0, .3); outline: 2px solid #d99a00; mix-blend-mode: multiply; }
-  .empty { color: var(--muted); }
-  .empty p { margin: 0 0 8px; max-width: 46ch; }
-</style>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/main.js"></script>
 </head>
 <body>
 <header>
-  <h1>Ask the Indian Railways civil engineering books</h1>
-  <p>Answers come only from Parts 1, 2 and 3 of the books. Each one cites its passages and is checked before it is shown.</p>
+  <h1>Railway civil engineering books</h1>
+  <nav aria-label="What to do">
+    <a href="#/" id="askTab">Ask a question</a>
+    <a href="#/tables" id="tablesTab">Find a table</a>
+  </nav>
 </header>
 
 <main>
-  <section>
-    <form id="ask">
-      <textarea id="q" rows="1" aria-label="Your question" maxlength="500" placeholder="Ask a question about the books" autocomplete="off" required></textarea>
-      <button id="go">Ask</button>
+  <section id="askView">
+    <form id="askForm" class="search-box">
+      <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" autocomplete="off" required
+        placeholder="Ask about Parts 1, 2 and 3"></textarea>
+      <button class="primary" id="askButton">Ask</button>
     </form>
-    <div class="examples">
-      Or try one of these:
-      <ul>
-        <li><button type="button">What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?</button></li>
-        <li><button type="button">How many pounds are there in one kilogram?</button></li>
-        <li><button type="button">How many pascals is one newton per square millimetre?</button></li>
-      </ul>
-    </div>
-    <div id="answerBox" class="panel hidden" aria-live="polite"></div>
-    <div id="passagesBox" class="panel hidden"></div>
+    <div id="starters"></div>
+    <div id="answer" aria-live="polite"></div>
   </section>
 
-  <aside id="viewer" class="panel">
-    <div id="viewerEmpty" class="empty">
-      <h2>The book page appears here</h2>
-      <p>After you ask, the page the answer comes from opens here with the passage marked in yellow.</p>
-      <p>Click any citation like [1] in the answer, or "Open page" on a passage, to see its page.</p>
-    </div>
-    <div id="viewerPage" class="hidden">
-      <h2 id="viewerTitle"></h2>
-      <p class="where" id="viewerWhere"></p>
-      <div id="tabs"></div>
-      <div class="page-nav">
-        <button type="button" class="small-button" id="previousPage">Previous page</button>
-        <button type="button" class="small-button" id="nextPage">Next page</button>
+  <section id="tablesView" hidden>
+    <form id="tablesForm" class="search-box">
+      <input id="tableQuery" type="search" aria-label="Words in the table" minlength="2" maxlength="500" autocomplete="off" required
+        placeholder="A few words: square hollow, IS 4923, bearing capacity">
+      <button class="primary">Find</button>
+    </form>
+    <div id="tableResults" aria-live="polite"></div>
+    <div id="table"></div>
+  </section>
+
+  <section id="auditView" hidden></section>
+
+  <aside id="viewer" class="sheet" aria-label="Book page" hidden>
+    <div class="viewer-bar">
+      <div class="viewer-where"><strong id="viewerTitle"></strong><span id="viewerNote"></span></div>
+      <div id="viewerControls">
+        <button type="button" id="previousPage">Previous page</button>
+        <button type="button" id="nextPage">Next page</button>
+        <a class="button" id="fullSize" target="_blank" rel="noopener">Full size</a>
       </div>
-      <div class="page" id="page"><img id="pageImage" alt=""></div>
     </div>
+    <div id="viewerScan" tabindex="0" aria-label="Scan of the book page"></div>
   </aside>
 </main>
-
-<script>
-// ---------- Small helpers ----------
-
-const byId = id => document.getElementById(id);
-
-function make(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text != null) element.textContent = text;
-  return element;
-}
-
-function makeButton(text, onClick, className) {
-  const button = make("button", className, text);
-  button.type = "button";
-  button.onclick = onClick;
-  return button;
-}
-
-async function postQuestion(url, question) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ q: question }),
-  });
-  if (!response.ok) {
-    const detail = (await response.json().catch(() => ({}))).detail;
-    throw new Error(typeof detail === "string" ? detail : "Write a question between 3 and 500 characters.");
-  }
-  return response.json();
-}
-
-// ---------- Passages ----------
-
-let passages = [];  // the 5 passages of the current question; citation [n] is passages[n - 1]
-
-// Labels come from the server, which also gives them to the LLM, so they are only tidied for display here.
-function displayLabel(passage) {
-  return passage.label.replace("clause Appendix", "Appendix");
-}
-
-// Each page a passage covers: the PDF page (for the image) and the page number printed in the book.
-function pagesOf(passage) {
-  const pdfPages = [...new Set(passage.boxes.map(box => box.page))];
-  return pdfPages.map(pdf => ({ pdf, printed: passage.printed_pages[passage.pdf_pages.indexOf(pdf)] || pdf }));
-}
-
-// The numbers in an answer, without its [n] citations: "9.66 kg/m [1]" -> {9.66}. "72.0" and "72" are equal.
-function numbersIn(text) {
-  return new Set((text.replace(/\[\d+(?:\s*,\s*\d+)*\]/g, " ").match(/\d+(?:\.\d+)?/g) || []).map(Number));
-}
-
-// In a table, the rows holding the most of the answer's numbers are the answer's rows. Marked only when
-// at least 2 numbers agree and no more than 3 rows tie, so a guess is never shown as the answer.
-function markAnswerRows(table, answerNumbers) {
-  const rows = [...table.querySelectorAll("tr")].slice(1);
-  const cellsText = row => [...row.cells].map(cell => cell.textContent).join(" ");
-  const scores = rows.map(row => [...numbersIn(cellsText(row))].filter(number => answerNumbers.has(number)).length);
-  const best = Math.max(0, ...scores);
-  const winners = rows.filter((row, index) => scores[index] === best);
-  if (best >= 2 && winners.length <= 3) winners.forEach(row => row.classList.add("answer-row"));
-}
-
-// Book text as paragraphs, with markdown tables ("| a | b |" lines) drawn as real tables.
-function renderBookText(text, answerNumbers) {
-  const container = make("div", "book-text");
-  let tableRows = [];
-  const flushTable = () => {
-    if (!tableRows.length) return;
-    const table = make("table");
-    tableRows.forEach((cells, index) => {
-      const row = make("tr");
-      cells.forEach(cell => row.append(make(index === 0 ? "th" : "td", "", cell)));
-      table.append(row);
-    });
-    if (answerNumbers) markAnswerRows(table, answerNumbers);
-    container.append(table);
-    tableRows = [];
-  };
-  for (const line of text.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("|")) {
-      const isSeparator = /^\|[\s|:-]+\|$/.test(trimmed);
-      if (!isSeparator) tableRows.push(trimmed.slice(1, -1).split("|").map(cell => cell.trim()));
-    } else {
-      flushTable();
-      if (trimmed) container.append(make("p", "", trimmed));
-    }
-  }
-  flushTable();
-  return container;
-}
-
-function renderPassage(passage, number, cited, answerNumbers) {
-  const item = make("li", "passage" + (cited && !cited.includes(number) ? " not-cited" : ""));
-  item.append(make("div", "number", String(number)));
-
-  const body = make("div");
-  body.append(make("div", "label", displayLabel(passage)));
-  const title = [passage.section, passage.title].filter(Boolean).join(", ");
-  if (title) body.append(make("div", "title", title));
-  const actions = make("div", "actions");
-  for (const page of pagesOf(passage)) {
-    actions.append(makeButton(`Open page ${page.printed}`, () => openPage(number, page.pdf)));
-  }
-  if (cited && !cited.includes(number)) actions.append(make("span", "note", "Not cited in the answer"));
-  body.append(actions);
-  item.append(body);
-
-  const isCited = cited && cited.includes(number);
-  const bookText = renderBookText(passage.text, isCited ? answerNumbers : null);
-  const answerRow = bookText.querySelector(".answer-row");
-  passage.answerRowStart = answerRow ? answerRow.cells[0].textContent : null;  // shown in the page viewer
-  const details = make("details");
-  details.append(make("summary", "", answerRow ? "Read the passage (the answer's row is marked)" : "Read the passage"), bookText);
-  item.append(details);
-  return item;
-}
-
-// While waiting: "the answer will be written from these". After: which ones it cited.
-// When the books do not answer the question, the passages are folded away.
-function renderPassages(list, cited, folded, answerText) {
-  passages = list;
-  const box = byId("passagesBox");
-  box.classList.remove("hidden");
-  const items = make("ol", "passages");
-  const answerNumbers = answerText ? numbersIn(answerText) : null;
-  list.forEach((passage, index) => items.append(renderPassage(passage, index + 1, cited, answerNumbers)));
-
-  if (folded) {
-    const details = make("details");
-    details.append(make("summary", "", "The closest passages, which do not answer the question"), items);
-    box.replaceChildren(details);
-  } else {
-    const heading = cited ? "Passages the answer was written from" : "The answer will be written from these 5 passages";
-    box.replaceChildren(make("h2", "", heading), items);
-  }
-  // The first passage with a marked row opens, scrolled to that row
-  const row = items.querySelector(".answer-row");
-  if (row && !folded) {
-    row.closest("details").open = true;
-    const bookText = row.closest(".book-text");
-    bookText.scrollTop = Math.max(0, row.offsetTop - 40);
-  }
-}
-
-// ---------- Book page viewer ----------
-
-let viewing = null;  // { number, pdf }: the passage and PDF page in the viewer, for Previous and Next page
-
-// Opens passage n on one of its pages, or on a neighbouring page (tables often continue overleaf).
-function openPage(number, pdfPage) {
-  const passage = passages[number - 1];
-  if (!passage) return;
-  const pages = pagesOf(passage);
-  const current = pdfPage || pages[0].pdf;
-  const ownPage = pages.find(page => page.pdf === current);
-  viewing = { number, pdf: current };
-
-  byId("viewerEmpty").classList.add("hidden");
-  byId("viewerPage").classList.remove("hidden");
-  byId("viewerTitle").textContent = `[${number}] ${displayLabel(passage)}`;
-  const fullSize = make("a", "", "Open the page full size");
-  Object.assign(fullSize, { href: `/page/${passage.book}/${current}`, target: "_blank", rel: "noopener" });
-  const rowHint = ownPage && passage.answerRowStart ? `The answer's row starts "${passage.answerRowStart}". ` : "";
-  byId("viewerWhere").replaceChildren(ownPage
-    ? `Printed page ${ownPage.printed} (page ${current} of the PDF). The passage is marked in yellow. ${rowHint}`
-    : `Page ${current} of the PDF, ${current < pages[0].pdf ? "before" : "after"} the passage's page. Nothing is marked here. `,
-    fullSize);
-
-  const tabs = pages.length > 1 || !ownPage ? pages.map(page => {
-    const tab = makeButton(`Page ${page.printed}`, () => openPage(number, page.pdf));
-    tab.setAttribute("aria-pressed", page.pdf === current);
-    return tab;
-  }) : [];
-  byId("tabs").replaceChildren(...tabs);
-
-  const pageBox = byId("page"), image = byId("pageImage");
-  pageBox.querySelectorAll(".highlight").forEach(old => old.remove());
-  image.onload = () => {
-    // Boxes are stored as fractions of the page, so they fit the image at whatever size it is shown.
-    let first = null;
-    for (const box of passage.boxes.filter(box => box.page === current)) {
-      const mark = make("div", "highlight");
-      Object.assign(mark.style, {
-        left: box.x0 * 100 + "%", top: box.y0 * 100 + "%",
-        width: (box.x1 - box.x0) * 100 + "%", height: (box.y1 - box.y0) * 100 + "%",
-      });
-      pageBox.append(mark);
-      first = first || mark;
-    }
-    if (first) byId("viewer").scrollTop = Math.max(0, first.offsetTop - 80);
-  };
-  image.onerror = () => byId("viewerWhere").replaceChildren("There is no page here: this is the edge of the book.");
-  image.alt = ownPage ? `${displayLabel(passage)}, printed page ${ownPage.printed}, passage highlighted` : `PDF page ${current}`;
-  image.src = `/page/${passage.book}/${current}`;
-  if (window.innerWidth <= 960) byId("viewer").scrollIntoView({ behavior: "smooth" });
-}
-
-// ---------- Answer ----------
-
-// The answer text, with every [n] turned into a button that opens passage n's page.
-function renderAnswerText(text) {
-  const container = make("div", "answer");
-  let last = 0;
-  for (const match of text.matchAll(/\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
-    container.append(text.slice(last, match.index));
-    for (const number of match[1].split(",").map(Number)) {
-      if (number < 1 || number > passages.length) { container.append(`[${number}]`); continue; }
-      const button = makeButton(`[${number}]`, () => openPage(number), "cite");
-      button.title = `Open ${displayLabel(passages[number - 1])}`;
-      container.append(button);
-    }
-    last = match.index + match[0].length;
-  }
-  container.append(text.slice(last));
-  return container;
-}
-
-function makeVerdict(kind, headline, explanation) {
-  const verdict = make("div", "verdict " + kind);
-  verdict.append(make("strong", "", headline), make("span", "", explanation));
-  return verdict;
-}
-
-// Every answer is kept in the audit log; its record shows how the answer was produced.
-function makeFooter(result) {
-  const footer = make("p", "note", `Answered in ${Math.round(result.timing.total_s)} seconds. `);
-  const link = make("a", "", "See how this answer was produced");
-  link.href = `/api/record/${result.record_id}`;
-  link.target = "_blank";
-  footer.append(link);
-  return footer;
-}
-
-// The answer as shown, followed by each cited passage written out, ready for a report.
-function copyWithSources(result, button) {
-  const sources = result.cited.map(number =>
-    `[${number}] Indian Railways civil engineering books, ${displayLabel(passages[number - 1])}`);
-  navigator.clipboard.writeText(`${result.answer}\n\nSources:\n${sources.join("\n")}`).then(
-    () => { button.textContent = "Copied"; setTimeout(() => button.textContent = "Copy answer with sources", 2000); },
-    () => { button.textContent = "Copying is blocked here: select the answer text instead"; });
-}
-
-function renderAnswer(result) {
-  const box = byId("answerBox");
-  const footer = makeFooter(result);
-
-  if (result.status === "not_found") {
-    box.replaceChildren(
-      makeVerdict("", "No answer found",
-        "The 5 passages that best match this question do not answer it. The books may still cover it in other words: try rephrasing, or read the passages below."),
-      footer);
-    return;
-  }
-
-  if (result.status === "unverified") {
-    const numbers = result.flags.map(flag => flag.number).filter(Boolean);
-    const reason = numbers.length
-      ? `These numbers do not appear in any of the 5 passages: ${numbers.join(", ")}.`
-      : "The answer does not cite any passage.";
-    const answer = renderAnswerText(result.answer);
-    answer.classList.add("hidden");
-    const show = makeButton("Show the answer anyway", () => { answer.classList.remove("hidden"); show.remove(); }, "show-anyway");
-    box.replaceChildren(
-      makeVerdict("unverified", "Unverified, so the answer is hidden", reason + " Read the passages below first."),
-      show, answer, footer);
-    return;
-  }
-
-  const verdict = result.status === "corrected"
-    ? makeVerdict("corrected", "Corrected", "A number came from a different passage than the one cited, so that citation was added.")
-    : makeVerdict("verified", "Verified", "Every number in this answer appears in the passage it cites.");
-  const moves = result.moves.map(move =>
-    make("p", "note", `${move.number} is in passage [${move.found_in}], not [${move.cited.join(", ")}], so [${move.found_in}] was added.`));
-  const actions = make("div", "answer-actions");
-  const copy = makeButton("Copy answer with sources", () => copyWithSources(result, copy), "small-button");
-  actions.append(copy);
-  box.replaceChildren(verdict, renderAnswerText(result.answer), ...moves, actions, footer);
-}
-
-// ---------- Asking ----------
-
-let currentRun = 0;  // a newer question makes the replies to an older one stale
-let waitTimer = null;
-
-// The estimate comes from the size of the 5 passages and the server's measured reading speed.
-function showWaiting(box, estimate, list) {
-  const started = Date.now();
-  const status = make("strong", "", `Writing the answer: about ${estimate} seconds`);
-  const biggest = list.reduce((best, passage, index) => passage.text.length > list[best].text.length ? index : best, 0);
-  const why = estimate >= 45 && list[biggest].type === "table"
-    ? `Passage ${biggest + 1} is a large table, and the model reads all of it before writing. `
-    : "";
-  const note = make("p", "note",
-    `${why}The model runs on this server's processor, with no graphics card. The passages below are what it is reading.`);
-  box.replaceChildren(status, note);
-  waitTimer = setInterval(() => {
-    const elapsed = Math.round((Date.now() - started) / 1000);
-    status.textContent = `Writing the answer: ${elapsed} of about ${estimate} seconds`;
-    if (elapsed === estimate + 15) {
-      note.textContent = "Taking longer than estimated: the checker may have found a number it could not verify and asked the model to try again.";
-    }
-  }, 1000);
-}
-
-async function ask(question) {
-  const run = ++currentRun;
-  clearInterval(waitTimer);
-  byId("go").disabled = true;
-  const box = byId("answerBox");
-  box.classList.remove("hidden");
-  box.replaceChildren(make("strong", "", "Finding passages"));
-
-  try {
-    const search = await postQuestion("/api/search", question);
-    if (run !== currentRun) return;
-    renderPassages(search.sources);
-    showWaiting(box, search.estimate_s, search.sources);
-
-    const result = await postQuestion("/api/answer", question);
-    if (run !== currentRun) return;
-    renderPassages(result.sources, result.cited, result.status === "not_found", result.answer);
-    renderAnswer(result);
-    if (result.cited.length && result.status !== "unverified") openPage(result.cited[0]);
-  } catch (error) {
-    if (run === currentRun) box.replaceChildren(makeVerdict("unverified", "The question could not be answered", error.message));
-  } finally {
-    if (run === currentRun) { clearInterval(waitTimer); byId("go").disabled = false; }
-  }
-}
-
-byId("previousPage").onclick = () => viewing && openPage(viewing.number, viewing.pdf - 1);
-byId("nextPage").onclick = () => viewing && openPage(viewing.number, viewing.pdf + 1);
-
-// The question box grows with the question, up to about 4 lines; Enter asks, Shift+Enter adds a line.
-function fitQuestionBox() {
-  const box = byId("q");
-  box.style.height = "auto";
-  box.style.height = Math.min(box.scrollHeight + 2, 120) + "px";
-}
-byId("q").oninput = fitQuestionBox;
-byId("q").onkeydown = event => {
-  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); byId("ask").requestSubmit(); }
-};
-byId("ask").onsubmit = event => {
-  event.preventDefault();
-  const question = byId("q").value.trim();
-  if (question) ask(question);
-};
-document.querySelectorAll(".examples button").forEach(button => button.onclick = () => {
-  byId("q").value = button.textContent;
-  fitQuestionBox();
-  ask(button.textContent);
-});
-</script>
 </body>
 </html>
