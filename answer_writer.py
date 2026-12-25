@@ -21,10 +21,24 @@ Rules:
 5. Answer first in one or two sentences, then any detail the engineer needs."""
 
 
+APPENDIX_AT_START = re.compile(r"\s*(Appendix \d+\.\d+)\b")
+
+
+def own_clause(passage: dict) -> str:
+    """An untitled table takes the last clause the parser saw, so the table on page 1233 was labelled
+    Appendix 19.6 although its own caption says Appendix 19.13. When the passage starts with its own
+    appendix number, that number wins (13 passages). Parts of a split appendix ("/2") keep their label."""
+    clause = passage["clause"]
+    own = APPENDIX_AT_START.match(passage.get("text") or "")
+    if own and clause.startswith("Appendix") and clause.split("/")[0] != own.group(1):
+        return own.group(1)
+    return clause
+
+
 def make_passage_label(passage: dict) -> str:
     """Where a passage sits in the books: "Part 1, clause 1.4.5.1, page 26"."""
     if passage["clause"]:
-        where = f"clause {passage['clause']}"
+        where = f"clause {own_clause(passage)}"
     elif passage.get("table_no"):
         where = f"Table {passage['table_no']}"
     else:

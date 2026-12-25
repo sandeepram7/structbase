@@ -46,8 +46,8 @@
   }
 
   /* Question form */
-  #ask { display: flex; gap: 8px; }
-  #q { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 10px 12px; border: 1px solid #aeb8c2; border-radius: 6px; background: var(--surface); }
+  #ask { display: flex; gap: 8px; align-items: flex-start; }
+  #q { flex: 1; min-width: 0; font: inherit; font-size: 18px; padding: 10px 12px; border: 1px solid #aeb8c2; border-radius: 6px; background: var(--surface); resize: none; line-height: 1.35; }
   #go { padding: 10px 20px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font-weight: 600; }
   #go:disabled { opacity: .55; cursor: wait; }
   .examples { margin: 10px 0 20px; font-size: 15px; color: var(--muted); }
@@ -74,7 +74,7 @@
   .passages { list-style: none; margin: 0; padding: 0; }
   .passage { display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 0 8px; padding: 12px 0; border-top: 1px solid var(--line); }
   .passage:first-child { border-top: 0; padding-top: 4px; }
-  .passage.not-cited { opacity: .6; }
+  .passage.not-cited .number { color: var(--muted); }
   .passage .number { font-size: 20px; font-weight: 600; color: var(--accent); line-height: 1.2; }
   .passage .label { font-weight: 600; }
   .passage .title { font-size: 15px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -110,7 +110,7 @@
 <main>
   <section>
     <form id="ask">
-      <input type="text" id="q" aria-label="Your question" maxlength="500" placeholder="Ask a question about the books" autocomplete="off" required>
+      <textarea id="q" rows="1" aria-label="Your question" maxlength="500" placeholder="Ask a question about the books" autocomplete="off" required></textarea>
       <button id="go">Ask</button>
     </form>
     <div class="examples">
@@ -269,7 +269,10 @@ function openPage(number, pdfPage) {
   byId("viewerEmpty").classList.add("hidden");
   byId("viewerPage").classList.remove("hidden");
   byId("viewerTitle").textContent = `[${number}] ${displayLabel(passage)}`;
-  byId("viewerWhere").textContent = `Printed page ${printed} (page ${current} of the PDF). The passage is marked in yellow.`;
+  const fullSize = make("a", "", "Open the page full size");
+  Object.assign(fullSize, { href: `/page/${passage.book}/${current}`, target: "_blank", rel: "noopener" });
+  byId("viewerWhere").replaceChildren(
+    `Printed page ${printed} (page ${current} of the PDF). The passage is marked in yellow. `, fullSize);
 
   const tabs = pages.length > 1 ? pages.map(page => {
     const tab = makeButton(`Page ${page.printed}`, () => openPage(number, page.pdf));
@@ -410,6 +413,16 @@ async function ask(question) {
   }
 }
 
+// The question box grows with the question, up to about 4 lines; Enter asks, Shift+Enter adds a line.
+function fitQuestionBox() {
+  const box = byId("q");
+  box.style.height = "auto";
+  box.style.height = Math.min(box.scrollHeight + 2, 120) + "px";
+}
+byId("q").oninput = fitQuestionBox;
+byId("q").onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); byId("ask").requestSubmit(); }
+};
 byId("ask").onsubmit = event => {
   event.preventDefault();
   const question = byId("q").value.trim();
@@ -417,6 +430,7 @@ byId("ask").onsubmit = event => {
 };
 document.querySelectorAll(".examples button").forEach(button => button.onclick = () => {
   byId("q").value = button.textContent;
+  fitQuestionBox();
   ask(button.textContent);
 });
 </script>
