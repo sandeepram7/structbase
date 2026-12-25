@@ -8,7 +8,12 @@
       "pages": [
         84
       ],
-      "key": "97%"
+      "key": "97%",
+      "facts": [
+        [
+          "97%"
+        ]
+      ]
     },
     {
       "q": "At what scale is the setting out plan of the foundations prepared?",
@@ -17,7 +22,12 @@
       "pages": [
         152
       ],
-      "key": "1:50"
+      "key": "1:50",
+      "facts": [
+        [
+          "1:50"
+        ]
+      ]
     },
     {
       "q": "How is the modulus of subgrade reaction found from a plate load test?",
@@ -26,7 +36,12 @@
       "pages": [
         169
       ],
-      "key": "1.25 mm settlement"
+      "key": "1.25 mm settlement",
+      "facts": [
+        [
+          "1.25 mm"
+        ]
+      ]
     },
     {
       "q": "How long must concrete or masonry be in place before backfill is put against an abutment?",
@@ -35,7 +50,12 @@
       "pages": [
         268
       ],
-      "key": "14 days"
+      "key": "14 days",
+      "facts": [
+        [
+          "14 days"
+        ]
+      ]
     },
     {
       "q": "What is centering in arch construction?",
@@ -44,7 +64,15 @@
       "pages": [
         350
       ],
-      "key": "specialized formwork"
+      "key": "specialized formwork",
+      "facts": [
+        [
+          "formwork"
+        ],
+        [
+          "arch"
+        ]
+      ]
     },
     {
       "q": "Rule of thumb for how many kg of reinforcement steel per cubic metre of RCC",
@@ -53,7 +81,18 @@
       "pages": [
         499
       ],
-      "key": "rough estimation of reinforcement steel"
+      "key": "rough estimation of reinforcement steel",
+      "facts": [
+        [
+          "70"
+        ],
+        [
+          "80"
+        ],
+        [
+          "110"
+        ]
+      ]
     },
     {
       "q": "What size of iron grating should be fixed at a roof rainwater pipe outlet?",
@@ -62,7 +101,12 @@
       "pages": [
         517
       ],
-      "key": "20x25 cm"
+      "key": "20x25 cm",
+      "facts": [
+        [
+          "20x25 cm"
+        ]
+      ]
     },
     {
       "q": "What are the steps for casting an RCC roof slab?",
@@ -71,7 +115,22 @@
       "pages": [
         539
       ],
-      "key": "construction of rcc roof slab"
+      "key": "construction of rcc roof slab",
+      "facts": [
+        [
+          "centering",
+          "false work",
+          "falsework",
+          "formwork"
+        ],
+        [
+          "reinforcement"
+        ],
+        [
+          "3 weeks",
+          "three weeks"
+        ]
+      ]
     },
     {
       "q": "What are the stringers of a wooden staircase?",
@@ -81,7 +140,18 @@
         606,
         607
       ],
-      "key": "stringers"
+      "key": "stringers",
+      "facts": [
+        [
+          "support"
+        ],
+        [
+          "tread"
+        ],
+        [
+          "riser"
+        ]
+      ]
     },
     {
       "q": "For how many days should concrete be cured to limit shrinkage cracking?",
@@ -90,7 +160,13 @@
       "pages": [
         629
       ],
-      "key": "7 to 10 days"
+      "key": "7 to 10 days",
+      "facts": [
+        [
+          "7 to 10",
+          "7-10"
+        ]
+      ]
     },
     {
       "q": "How many angle valves does a typical bathroom need for the basin mixer and geyser?",
@@ -99,7 +175,16 @@
       "pages": [
         710
       ],
-      "key": "angle valves"
+      "key": "angle valves",
+      "facts": [
+        [
+          "two",
+          "2"
+        ],
+        [
+          "basin"
+        ]
+      ]
     },
     {
       "q": "What sizes do flush valves come in?",
@@ -109,7 +194,15 @@
         824,
         825
       ],
-      "key": "32 mm"
+      "key": "32 mm",
+      "facts": [
+        [
+          "32 mm"
+        ],
+        [
+          "40 mm"
+        ]
+      ]
     },
     {
       "q": "Which timber sections are used for door and window frames in houses?",
@@ -118,7 +211,8 @@
       "pages": [
         867
       ],
-      "key": "table 13.2"
+      "key": "table 13.2",
+      "facts_skipped": "The sizes are in Table 13.2, which the key passage only points to."
     },
     {
       "q": "What types of door and window handles are covered by IS 208?",
@@ -129,7 +223,15 @@
         959,
         960
       ],
-      "key": "cast brass or cast aluminum"
+      "key": "cast brass or cast aluminum",
+      "facts": [
+        [
+          "brass"
+        ],
+        [
+          "mild steel"
+        ]
+      ]
     },
     {
       "q": "Are blooms and billets finished or semi-finished steel products?",
@@ -138,7 +240,13 @@
       "pages": [
         988
       ],
-      "key": "semi-finished products"
+      "key": "semi-finished products",
+      "facts": [
+        [
+          "semi-finished",
+          "semifinished"
+        ]
+      ]
     },
     {
       "q": "Which metals can be used for the clamps that hold stone cladding slabs in place?",
@@ -147,7 +255,18 @@
       "pages": [
         1071
       ],
-      "key": "gunmetal"
+      "key": "gunmetal",
+      "facts": [
+        [
+          "gunmetal"
+        ],
+        [
+          "copper"
+        ],
+        [
+          "stainless"
+        ]
+      ]
     },
     {
       "q": "What is a honed finish on stone?",
@@ -156,7 +275,12 @@
       "pages": [
         1136
       ],
-      "key": "honed"
+      "key": "honed",
+      "facts": [
+        [
+          "smooth"
+        ]
+      ]
     },
     {
       "q": "How long does Snowcem cement paint last on an exterior wall and what does it cost?",
@@ -165,7 +289,14 @@
       "pages": [
         1179
       ],
-      "key": "snowcem"
+      "key": "snowcem",
+      "facts": [
+        [
+          "11.2",
+          "30"
+        ]
+      ],
+      "facts_note": "The table gives two costs: Rs 30 per litre and Rs 11.2 per sqm for 2 coats. Either answers the question. Widened after review."
     },
     {
       "q": "How many pascals is one newton per square millimetre?",
@@ -174,7 +305,16 @@
       "pages": [
         1235
       ],
-      "key": "1 mpa"
+      "key": "1 mpa",
+      "facts": [
+        [
+          "10⁶",
+          "10^6",
+          "1,000,000",
+          "1000000",
+          "million"
+        ]
+      ]
     },
     {
       "q": "What does Table 1.10 specify?",
@@ -183,7 +323,12 @@
       "pages": [
         50
       ],
-      "key": "thermal performance"
+      "key": "thermal performance",
+      "facts": [
+        [
+          "thermal performance"
+        ]
+      ]
     },
     {
       "q": "Explain clause 3.9.7",
@@ -193,14 +338,28 @@
         216,
         217
       ],
-      "key": "overturning"
+      "key": "overturning",
+      "facts": [
+        [
+          "overturning"
+        ],
+        [
+          "toe"
+        ]
+      ]
     },
     {
       "q": "Which provisions refer to IS 1893?",
       "style": "exact",
       "book": "part1",
       "pages": [],
-      "key": "1893"
+      "key": "1893",
+      "facts": [
+        [
+          "earthquake",
+          "seismic"
+        ]
+      ]
     },
     {
       "q": "Minimum thickness of insulation for roofs in a hot dry climate",
@@ -209,7 +368,13 @@
       "pages": [
         51
       ],
-      "key": "table 1.11"
+      "key": "table 1.11",
+      "facts": [
+        [
+          "cellular concrete",
+          "1.11"
+        ]
+      ]
     },
     {
       "q": "Bearing capacity factors for different angles of shearing resistance",
@@ -218,7 +383,15 @@
       "pages": [
         224
       ],
-      "key": "table 3.7"
+      "key": "table 3.7",
+      "facts": [
+        [
+          "nc"
+        ],
+        [
+          "nq"
+        ]
+      ]
     },
     {
       "q": "How many pounds are there in one kilogram?",
@@ -227,7 +400,13 @@
       "pages": [
         1239
       ],
-      "key": "2.204"
+      "key": "2.204",
+      "facts": [
+        [
+          "2.20462",
+          "2.2046"
+        ]
+      ]
     },
     {
       "q": "What must a quality policy include under ISO 9001 QMS requirements?",
@@ -237,7 +416,8 @@
         55,
         56
       ],
-      "key": "quality policy"
+      "key": "quality policy",
+      "facts_skipped": "The key passage lists documentation requirements, not what a quality policy must include."
     },
     {
       "q": "Why does a construction project need more coordination between parties than a factory assembly line?",
@@ -246,7 +426,12 @@
       "pages": [
         36
       ],
-      "key": "uniqueness"
+      "key": "uniqueness",
+      "facts": [
+        [
+          "unique"
+        ]
+      ]
     },
     {
       "q": "Which type of polyester is most important for building purposes?",
@@ -256,7 +441,12 @@
         91,
         92
       ],
-      "key": "unsaturated polyesters"
+      "key": "unsaturated polyesters",
+      "facts": [
+        [
+          "unsaturated"
+        ]
+      ]
     },
     {
       "q": "What are translucent FRP roofing sheets made of?",
@@ -265,7 +455,16 @@
       "pages": [
         131
       ],
-      "key": "thermosetting polyester resin"
+      "key": "thermosetting polyester resin",
+      "facts": [
+        [
+          "polyester"
+        ],
+        [
+          "thermosetting",
+          "glass"
+        ]
+      ]
     },
     {
       "q": "Which flat glass has replaced sheet glass and plate glass?",
@@ -274,7 +473,12 @@
       "pages": [
         190
       ],
-      "key": "float glass"
+      "key": "float glass",
+      "facts": [
+        [
+          "float"
+        ]
+      ]
     },
     {
       "q": "Why does tinted window glass crack when the sun falls on it?",
@@ -284,7 +488,16 @@
         203,
         204
       ],
-      "key": "thermal crack"
+      "key": "thermal crack",
+      "facts": [
+        [
+          "edge"
+        ],
+        [
+          "expan",
+          "tensile"
+        ]
+      ]
     },
     {
       "q": "What is the 3-S partial precast building system?",
@@ -293,7 +506,12 @@
       "pages": [
         262
       ],
-      "key": "3-s"
+      "key": "3-s",
+      "facts": [
+        [
+          "shirke"
+        ]
+      ]
     },
     {
       "q": "How is a precast hollow column joined to its footing?",
@@ -303,7 +521,12 @@
         265,
         266
       ],
-      "key": "dowel bars"
+      "key": "dowel bars",
+      "facts": [
+        [
+          "dowel"
+        ]
+      ]
     },
     {
       "q": "How does the Windsor probe test estimate concrete strength?",
@@ -312,7 +535,16 @@
       "pages": [
         296
       ],
-      "key": "6.3 mm"
+      "key": "6.3 mm",
+      "facts": [
+        [
+          "probe"
+        ],
+        [
+          "exposed length",
+          "penetration"
+        ]
+      ]
     },
     {
       "q": "How much polymer is added to the slurry bond coat before patch plastering?",
@@ -322,7 +554,12 @@
         450,
         451
       ],
-      "key": "10% by weight of cement"
+      "key": "10% by weight of cement",
+      "facts": [
+        [
+          "10%"
+        ]
+      ]
     },
     {
       "q": "How do you choose the diameter of a tube well?",
@@ -331,7 +568,15 @@
       "pages": [
         787
       ],
-      "key": "well diameter"
+      "key": "well diameter",
+      "facts": [
+        [
+          "yield"
+        ],
+        [
+          "pump"
+        ]
+      ]
     },
     {
       "q": "How many years can a well keep producing water if it is maintained properly?",
@@ -340,7 +585,12 @@
       "pages": [
         807
       ],
-      "key": "50 years"
+      "key": "50 years",
+      "facts": [
+        [
+          "50 years"
+        ]
+      ]
     },
     {
       "q": "What are feeders in a building's electrical supply?",
@@ -349,7 +599,16 @@
       "pages": [
         37
       ],
-      "key": "feeders"
+      "key": "feeders",
+      "facts": [
+        [
+          "main switchboard",
+          "main switch board"
+        ],
+        [
+          "distribution board"
+        ]
+      ]
     },
     {
       "q": "How does an LED produce light?",
@@ -358,7 +617,12 @@
       "pages": [
         96
       ],
-      "key": "semiconductor"
+      "key": "semiconductor",
+      "facts": [
+        [
+          "semiconductor"
+        ]
+      ]
     },
     {
       "q": "What are the main types of battery cells?",
@@ -367,7 +631,18 @@
       "pages": [
         110
       ],
-      "key": "galvanic cells"
+      "key": "galvanic cells",
+      "facts": [
+        [
+          "galvanic",
+          "primary"
+        ],
+        [
+          "dry",
+          "secondary"
+        ]
+      ],
+      "facts_note": "The book gives two classifications: galvanic, dry and wet cells (26.12.1.1), and primary and secondary cells (26.12.1.2). Either answers the question. Widened after review."
     },
     {
       "q": "What does an EPABX do?",
@@ -376,7 +651,8 @@
       "pages": [
         171
       ],
-      "key": "epabx"
+      "key": "epabx",
+      "facts_skipped": "The key passage only mentions EPABX in passing; it does not say what it does."
     },
     {
       "q": "How can I connect two phones to a single wall socket?",
@@ -385,7 +661,12 @@
       "pages": [
         169
       ],
-      "key": "splitter jack"
+      "key": "splitter jack",
+      "facts": [
+        [
+          "splitter"
+        ]
+      ]
     },
     {
       "q": "What are the in-home video sources for a home theater?",
@@ -394,7 +675,16 @@
       "pages": [
         218
       ],
-      "key": "in-home"
+      "key": "in-home",
+      "facts": [
+        [
+          "dvd"
+        ],
+        [
+          "blu-ray",
+          "bluray"
+        ]
+      ]
     },
     {
       "q": "When did white light from LEDs become possible?",
@@ -403,7 +693,15 @@
       "pages": [
         94
       ],
-      "key": "blue led"
+      "key": "blue led",
+      "facts": [
+        [
+          "blue led"
+        ],
+        [
+          "1980"
+        ]
+      ]
     },
     {
       "q": "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?",
@@ -412,7 +710,12 @@
       "pages": [
         1257
       ],
-      "key": "9.66"
+      "key": "9.66",
+      "facts": [
+        [
+          "9.66"
+        ]
+      ]
     }
   ],
   "not_in_books": [
@@ -429,5 +732,6 @@
     "How is a cyclic pile load test carried out?",
     "What is the maximum permissible speed on a 2 degree curve?",
     "According to vastu, which direction should the main door of a house face?"
-  ]
+  ],
+  "_about_facts": "facts: what a correct answer must state, taken from the key passage (never from model answers). Each fact is a list of acceptable spellings; every fact must appear. Checked by evals/eval_correctness.py."
 }
