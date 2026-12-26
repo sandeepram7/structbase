@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from page_finder import check_names, find_pages, read_reply, search_expression, understand_request  # noqa: E402
+from page_finder import ASKS_FOR_PLACES, check_names, find_pages, read_reply, search_expression, understand_request  # noqa: E402
 
 assert read_reply("NO") is None and read_reply("{broken") is None and read_reply('{"topics": []}') is None
 request = read_reply('{"topics": [{"name": "a b", "also": ["AB"]}, {"name": "c"}], "together": true}')
@@ -14,6 +14,8 @@ assert request["together"] and request["topics"][0]["names"] == ["a b", "AB"]
 assert search_expression(["hollow section", "SHS"]) == 'NEAR("hollow" "section", 6) OR "SHS"'
 assert understand_request(None, "What is the weight of a 72 x 72 section?") is None  # never reaches the LLM
 assert understand_request(None, "What does the book mention about curing?") is None
+for asks in ("which page talks about it", "list all mentions of it", "where is it mentioned", "every reference to it"):
+    assert ASKS_FOR_PLACES.search(asks), asks
 
 
 class FakeIndex:

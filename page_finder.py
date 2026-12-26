@@ -14,7 +14,7 @@ from search import SearchIndex
 
 # Only questions with one of these are looked at, so ordinary questions cost no extra time. The LLM then decides.
 ASKS_FOR_PLACES = re.compile(
-    r"\b(pages|page numbers|clauses|passages|chapters)\b"
+    r"\b(pages?|clauses|passages|chapters|which (clause|passage|chapter|section)|mentions|references? to|occurrences)\b"
     # "Where is X mentioned?", "Is that the only place it is discussed?", but not "What do the books mention about X?"
     r"|^(?=.*\b(where|anywhere|everywhere|elsewhere|places?)\b)"
     r".*\b(mention(s|ed)?|talk(s|ed)? about|discuss(es|ed)?|occurs?|appears?|comes? up)\b",

@@ -30,6 +30,11 @@ REQUESTS = {
     "where do the books talk about termite control": [r"termite control"],
     "does bamboo come up anywhere in the books": [r"\bbamboos?\b"],
     "what are all the places that discuss geotextiles": [r"\bgeotextiles?\b"],
+    # Other everyday ways to ask for a list
+    "which page talks about hollow steel": [r"hollow steel"],
+    "list all mentions of stainless steel": [r"stainless steel"],
+    "every reference to termite control in the books": [r"termite control"],
+    "Which section covers bamboo?": [r"\bbamboos?\b"],
 }
 NOT_LISTS = [
     "What do clauses 5.2 and 5.3 say about curing?",
@@ -41,6 +46,10 @@ NOT_LISTS = [
     "What is the minimum cover mentioned for slabs?",
     "What does the book mention about curing of concrete?",
     "Can geotextiles be used anywhere other than embankments?",
+    "Which section is used for door frames in houses?",
+    "What is on page 967 of part 1?",
+    "What is the weight of a one page site report?",
+    "Which clause gives the minimum curing period?",
 ]
 
 
