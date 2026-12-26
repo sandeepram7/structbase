@@ -162,7 +162,7 @@ class AnswerResponse(BaseModel):
     timing: dict
     looked_further: bool
     off_topic: bool  # nothing in the books is close, so the model did not read
-    did_you_mean: str | None  # the question with its spelling corrected, when no answer was found
+    did_you_mean: list[str]  # the question with its spelling corrected, when no answer was found
     sources: list[Passage]
     record_id: str
 
@@ -187,16 +187,15 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
         evidence=evidence,
         standards=standards,
         related=[Passage.from_unit(unit) for unit in related],
-        did_you_mean=suggest_question(result["question"]) if result["status"] == "not_found" else None,
+        did_you_mean=suggest_questions(result["question"]) if result["status"] == "not_found" else [],
         sources=[Passage.from_unit(unit) for unit in result["sources"]],
         record_id=record_id,
     )
 
 
-def suggest_question(question: str) -> str | None:
-    """The question with its misspelt words corrected, if that changes it to something the books cover."""
-    suggestion = spelling.suggest(question)
-    return suggestion if suggestion != question and not pipeline.index.is_off_topic(suggestion) else None
+def suggest_questions(question: str) -> list[str]:
+    """The question with its misspelt words corrected, where that makes it something the books cover."""
+    return [suggestion for suggestion in spelling.suggest(question) if not pipeline.index.is_off_topic(suggestion)]
 
 
 @app.post("/api/pages")

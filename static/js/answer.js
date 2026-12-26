@@ -302,7 +302,8 @@ function makeNotFound({ result }) {
       : result.looked_further
       ? `These ${read} do not answer it either. The books may not cover it, or may use other words for it.`
       : `The ${read} that fit this question best do not answer it. You can have the passages ranked after them read too, which takes longer.`),
-    suggested ? make("p", "", "Did you mean: ", makeButton(suggested, () => { if (!running) ask(suggested, { isComplete: true }); }, "link")) : null,
+    suggested.length ? make("div", "", "Did you mean:", make("ul", "links", ...suggested.map(question =>
+      make("li", "", makeButton(question, () => { if (!running) ask(question, { isComplete: true }); }, "link"))))) : null,
     result.looked_further ? null : make("p", "", makeButton(result.off_topic ? "Read them anyway" : "Look further", () => lookFurther(result))),
     makePassageList("Closest passages", result),
   ];
