@@ -1,7 +1,8 @@
 // Everything drawn on a scan of a book page: the marks, the cut-out strip in an answer, and the viewer.
 // All positions are fractions of the page (0 to 1), so they fit the image at any size.
 
-import { byId, make, plural } from "./common.js";
+import { byId, isWide, make, plural } from "./common.js";
+import { pointLeader } from "./leader.js";
 
 const pageUrl = (book, page) => `/page/${book}/${page}`;
 
@@ -32,7 +33,7 @@ export function passageMarks(passage) {
   return { page, marks: passage.boxes.filter(box => box.page === page) };
 }
 
-function drawPage(book, page, marks) {
+export function drawPage(book, page, marks) {
   const image = make("img");
   const holder = make("div", "page", image);
   image.onload = () => {
@@ -95,50 +96,106 @@ export function makeRowStrip(passage, position, row, valueColumn) {
 // ---------- The viewer ----------
 
 // Each view (questions, tables, audit) keeps the page it had open, so coming back shows it again.
-const pages = {};  // view -> { book, page, passage, placed, note }
+const pages = {};  // view -> { book, page, passage, placed, note, answer }
 let activeView = null;
+
+function setOpen(isOpen) {
+  byId("viewer").hidden = !isOpen;
+  document.body.classList.toggle("book-open", isOpen);
+  if (!isOpen) pointLeader(null, null);
+  document.dispatchEvent(new Event("bookchange"));
+}
 
 function show(view, state) {
   pages[view] = state;
   if (view !== activeView) return;  // an answer that finishes while another view is open waits its turn
-  const { book, page, passage, placed, note } = state;
+  const { book, page, passage, placed, note, answer } = state;
   const marks = page === placed.page ? placed.marks : passage.boxes.filter(box => box.page === page);
   const printed = passage.printed_pages[passage.pdf_pages.indexOf(page)];
   byId("viewerTitle").textContent = `Part ${book.slice(-1)}, ${printed ? `page ${printed}` : `PDF page ${page}`}`;
   byId("viewerNote").textContent = marks.length
     ? `${note} (PDF page ${page})`
     : `${page < placed.page ? "Before" : "After"} the source. Nothing is marked here.`;
-  byId("viewer").hidden = false;
+  setOpen(true);
   byId("fullSize").href = pageUrl(book, page);
+  byId("previousPage").disabled = page === 1;
 
+  const scroller = byId("viewerScan");
+  const pointAt = holder => pointLeader(page === placed.page ? answer : null, holder.querySelector(".mark"));
+  if (scroller.dataset.shows === JSON.stringify([book, page, marks]) && scroller.querySelector(".mark")) {
+    pointAt(scroller);  // the same page and marks: nothing to turn
+    return;
+  }
+  pointLeader(null, null);
+  scroller.dataset.shows = JSON.stringify([book, page, marks]);
   const { holder, image } = drawPage(book, page, marks);
   image.alt = `${byId("viewerTitle").textContent}${marks.length ? ", source marked in yellow" : ""}`;
-  image.onerror = () => { byId("viewerScan").replaceChildren(make("p", "part", "The book has no page here.")); };
-  const scroller = byId("viewerScan");
+  image.onerror = () => { scroller.replaceChildren(make("p", "", "The book has no page here.")); };
   scroller.replaceChildren(holder);
+  applyZoom();
   holder.addEventListener("drawn", () => {
+    if (!holder.isConnected) return;
     const first = holder.querySelector(".mark");
-    if (first) scroller.scrollTop = Math.max(0, first.offsetTop - scroller.clientHeight / 4);
+    if (first) {
+      scroller.scrollTop = first.offsetTop - scroller.clientHeight / 3;
+      scroller.scrollLeft = first.offsetLeft - 20;
+    }
+    pointAt(holder);
   });
 }
 
-// Opens a passage's page. `placed` marks one row; without it the whole passage is marked.
-export const viewerFor = view => (passage, { placed, note = "Source marked in yellow", scrollTo = false } = {}) => {
+// Opens a passage's page. `placed` marks one row; without it the whole passage is marked. `answer` is the
+// element the leader line starts from. `byItself`: nobody clicked, so it must not cover the text.
+export const viewerFor = view => (passage, { placed, note = "Source marked in yellow", answer = null, byItself = false } = {}) => {
+  if (byItself && !isWide()) return;
   placed = placed || passageMarks(passage);
-  show(view, { book: passage.book, page: placed.page, passage, placed, note });
-  if (scrollTo && window.innerWidth <= 1000) byId("viewer").scrollIntoView({ block: "start" });
+  show(view, { book: passage.book, page: placed.page, passage, placed, note, answer });
 };
+
+export const isPageOpen = view => view in pages;
 
 export function closePage(view) {
   delete pages[view];
-  if (view === activeView) byId("viewer").hidden = true;
+  if (view === activeView) setOpen(false);
 }
 
 export function showViewerOf(view) {
   activeView = view;
-  if (pages[view]) show(view, pages[view]);
-  else byId("viewer").hidden = true;
+  if (pages[view] && isWide()) show(view, pages[view]);
+  else closePage(view);
 }
 
+// The size stays as chosen when the page is turned
+const SIZES = [1, 1.35, 1.8, 2.4];
+let size = 0;
+
+function applyZoom() {
+  const scroller = byId("viewerScan");
+  scroller.firstChild.style.width = `${SIZES[size] * 100}%`;
+  byId("zoomOut").disabled = size === 0;
+  byId("zoomIn").disabled = size === SIZES.length - 1;
+}
+
+function zoom(step) {
+  const scroller = byId("viewerScan");
+  let middle = (scroller.scrollTop + scroller.clientHeight / 2) / scroller.scrollHeight;
+  let centre = (scroller.scrollLeft + scroller.clientWidth / 2) / scroller.scrollWidth;
+  const answer = scroller.querySelector(".mark.strong");
+  if (answer && step > 0) {
+    middle = (answer.offsetTop + answer.offsetHeight / 2) / scroller.scrollHeight;
+    centre = (answer.offsetLeft + answer.offsetWidth / 2) / scroller.scrollWidth;
+  }
+  size += step;
+  applyZoom();
+  scroller.scrollTop = middle * scroller.scrollHeight - scroller.clientHeight / 2;
+  scroller.scrollLeft = centre * scroller.scrollWidth - scroller.clientWidth / 2;
+}
+
+byId("zoomOut").onclick = () => zoom(-1);
+byId("zoomIn").onclick = () => zoom(1);
+byId("closeViewer").onclick = () => closePage(activeView);
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && isPageOpen(activeView) && !byId("chatMenu").matches(":popover-open")) closePage(activeView);
+});
 byId("previousPage").onclick = () => show(activeView, { ...pages[activeView], page: pages[activeView].page - 1 });
 byId("nextPage").onclick = () => show(activeView, { ...pages[activeView], page: pages[activeView].page + 1 });

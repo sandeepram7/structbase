@@ -48,7 +48,7 @@ export async function openAudit(id) {
     : make("p", "", "The answer contains no numbers.");
   const passages = makeTable(["", "Passage", "How it was found", ""], result.sources.map((passage, index) => [
     String(index + 1),
-    make("span", "", makeButton(passage.label, () => openPassage(passage, { note: "Passage marked in yellow", scrollTo: true }), "link"),
+    make("span", "", makeButton(passage.label, () => openPassage(passage, { note: "Passage marked in yellow" }), "link"),
       make("br"), make("span", "muted small", passageTitle(passage))),
     foundBy(passage),
     result.cited.includes(index + 1) ? "Cited" : "",
@@ -76,5 +76,5 @@ export async function openAudit(id) {
       make("p", "", `${record.answer_model} ${topics ? "understood the request" : "wrote the answer"} and ${record.embedding_model} helped the search.`),
       make("p", "", `${Math.round(record.timing.total_s)} seconds in total${topics ? "" : `, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written`}.`),
       make("p", "", makeLink("The same record as data (JSON)", `/api/record/${id}`)))));
-  if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1]);
+  if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1], { byItself: true });
 }

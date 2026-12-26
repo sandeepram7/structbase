@@ -45,14 +45,20 @@ def new_numbers(question: str, answer: str) -> dict:
     return {raw: value for raw, value in numbers.items() if value not in asked}
 
 
-def find_headline(question: str, answer: str) -> str | None:
+def find_headline(question: str, answer: str, calculated: list[str] | None = None) -> str | None:
     """ "...is 9.66 kg/m [1]." -> "9.66 kg/m". Only when a short answer adds exactly one number with a
-    known unit and no "at least" or "or more": otherwise the sentence itself is the answer."""
+    known unit and no "at least" or "or more": otherwise the sentence itself is the answer.
+    An answer that works out one number is about that number, whatever went into it."""
     text = CITATION.sub("", answer).strip()
     numbers = new_numbers(question, answer)
-    if len(text) > 160 or len(numbers) != 1 or QUALIFIER.search(text):
+    if QUALIFIER.search(text):
         return None
-    raw = next(iter(numbers))
+    if calculated and len(set(calculated)) == 1:  # it may be stated twice
+        raw = calculated[0]
+    elif len(text) <= 160 and len(numbers) == 1:
+        raw = next(iter(numbers))
+    else:
+        return None
     match = re.search(rf"(?<![\d.]){re.escape(raw)}(?![\d.]*\d){UNIT.pattern}", text)
     return match.group().strip() if match else None
 

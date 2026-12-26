@@ -221,6 +221,37 @@
      ]
     }
    ]
+  },
+  {
+   "question": "What is the moment of inertia of a 72 x 72 x 4.8 mm square hollow steel section?",
+   "answer": "The moment of inertia of a 72 x 72 x 4.8 mm square hollow steel section is 90.31 cm⁴ [1].",
+   "follow_ups": [
+    {
+     "message": "how much would 12 metres weigh?",
+     "needs": [
+      "12",
+      "72",
+      "4.8",
+      "hollow",
+      "weigh"
+     ],
+     "answer": [
+      "115.92"
+     ]
+    },
+    {
+     "message": "and its area?",
+     "needs": [
+      "72",
+      "4.8",
+      "hollow",
+      "area"
+     ],
+     "answer": [
+      "12.31"
+     ]
+    }
+   ]
   }
  ]
 }

@@ -72,6 +72,20 @@ def main() -> None:
     weight = [make_passage("Weight 8.22")]
     result = check_answer("weight of 12 metres?", "12 × 8.22 = 98.64 kg [1].", weight)
     assert result["status"] == "verified" and result["numbers"][-1]["calculated"] == "12 × 8.22", result
+    for same in (
+        "8.22 kg/m × 12 m = 98.64 kg [1]",
+        "Weight = 12 m × 8.22 kg/m = **98.64 kg** [1]",
+        "$12 \\, \\text{m} \\times 8.22 \\, \\text{kg/m} = 98.64$ kg [1]",
+        "8.22 kg/m multiplied by 12 m equals 98.64 kg [1]",
+    ):
+        assert check_answer("weight of 12 metres?", same, weight)["status"] == "verified", same
+        assert check_answer("weight of 12 metres?", same.replace("98.64", "99.64"), weight)["status"] == "unverified", (
+            same
+        )
+    assert (
+        check_answer("weight of 12 metres?", "8.22 kg/m, so 12 metres weigh 98.64 kg [1]", weight)["status"]
+        == "unverified"
+    )
     assert check_answer("weight of 12 metres?", "12 × 8.22 = 99.64 kg [1].", weight)["status"] == "unverified"
     assert check_answer("weight of 12 metres?", "12 × 7.5 = 90 kg [1].", weight)["status"] == "unverified"
     print("checker self-test passed")

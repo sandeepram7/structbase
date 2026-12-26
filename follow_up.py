@@ -26,6 +26,9 @@ EXAMPLES = [
         ("why?", "Why is the density of teak wood 640 kg/m³?"),
         ("What is a dumpy level?", "What is a dumpy level?"),
     ]),
+    ("What is the thickness of a 230 x 110 mm clay tile?", "The thickness of a 230 x 110 mm clay tile is 20 mm.", [
+        ("how much would 5 of them cost?", "How much would 5 clay tiles of 230 x 110 mm cost?"),
+    ]),
     ("Give me the pages about teak wood.", "9 pages mention teak wood.", [
         ("what about plywood?", "Give me the pages about plywood."),
         ("and pages on both?", "Give me the pages about both teak wood and plywood."),

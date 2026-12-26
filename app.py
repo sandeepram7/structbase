@@ -8,22 +8,25 @@ while the model is still writing on a CPU. Search is deterministic, so /api/answ
 
 Endpoints only: the work is done by AnswerPipeline and PageRenderer."""
 
+import asyncio
 import csv
 import io
 import logging
 import re
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from answer_writer import estimate_answer_seconds, make_passage_label
+from answer_writer import make_passage_label
 from audit_log import AuditLog
 from config_loader import PROJECT_DIR, load_config
 from evidence import find_evidence, find_headline, find_proof_number, load_table_positions
 from follow_up import complete_question
-from page_finder import ASKS_FOR_PLACES, find_pages
+from ollama_client import StoppedError, StopSignal, stop_signal
+from page_finder import find_pages
 from page_renderer import PageRenderer
 from pipeline import AnswerPipeline
 
@@ -49,7 +52,7 @@ renderer = PageRenderer(
     jpeg_quality=CONFIG["page_image_jpeg_quality"],
 )
 audit_log = AuditLog(PROJECT_DIR / "logs" / "audit.jsonl", CONFIG["embedding_model"])
-app = FastAPI(title="Railway civil engineering books: ask a question")
+app = FastAPI(title="StructBase")
 
 
 class Question(BaseModel):
@@ -101,7 +104,6 @@ class Passage(BaseModel):
 
 class SearchResponse(BaseModel):
     sources: list[Passage]
-    estimate_s: int  # how long the answer will take on the live server
 
 
 class Topic(BaseModel):
@@ -158,7 +160,8 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
     if result["cited"] and result["status"] in ("verified", "corrected"):
         proof = find_proof_number(result["answer"], result["cited"], result["moves"])
         passage = result["sources"][proof - 1]
-        headline = find_headline(result["question"], result["answer"])
+        calculated = [number["number"] for number in result["numbers"] if number.get("calculated")]
+        headline = find_headline(result["question"], result["answer"], calculated)
         evidence = find_evidence(result["question"], result["answer"], passage, table_positions)
         standards, related = pipeline.index.find_related(passage)
     return AnswerResponse(
@@ -212,16 +215,28 @@ def is_usable(record: dict) -> bool:
 @app.post("/api/search")
 def search(question: Question) -> SearchResponse:
     results = pipeline.find_passages(question.q, question.look_further)
-    is_list = ASKS_FOR_PLACES.search(question.q)  # counted by code over the whole books: quick
-    messages = pipeline.writer.first_messages(question.q, results)
-    return SearchResponse(
-        sources=[Passage.from_unit(result) for result in results],
-        estimate_s=CONFIG["page_list_seconds"] if is_list else estimate_answer_seconds(messages),
-    )
+    return SearchResponse(sources=[Passage.from_unit(result) for result in results])
 
 
-@app.post("/api/answer")
-def answer(question: Question) -> AnswerResponse:
+@app.post("/api/answer", response_model=AnswerResponse)
+async def answer(question: Question, request: Request):
+    """Stops the model when the page stops waiting: it answers one question at a time, so work nobody
+    waits for would hold up the next question."""
+    signal = StopSignal()
+    stop_signal.set(signal)
+    work = asyncio.create_task(run_in_threadpool(write_answer, question))
+    while not work.done():
+        await asyncio.wait([work], timeout=0.5)
+        if not signal.is_stopped and await request.is_disconnected():
+            signal.stop()
+    try:
+        return work.result()
+    except StoppedError:
+        logger.info("stopped by the engineer")
+        return Response(status_code=499)  # nobody receives it
+
+
+def write_answer(question: Question) -> AnswerResponse:
     try:
         result = pipeline.answer(question.q, question.look_further, find_known_topics(question.after))
     except OSError as error:  # Ollama is down or timed out
@@ -345,4 +360,13 @@ def page_image(book: str, page: int) -> FileResponse:
     return FileResponse(image, headers={"Cache-Control": "public, max-age=86400"})
 
 
-app.mount("/", StaticFiles(directory=PROJECT_DIR / "static", html=True))
+class WebPageFiles(StaticFiles):
+    """The browser asks for a newer version each time, so an update never mixes old and new scripts."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/", WebPageFiles(directory=PROJECT_DIR / "static", html=True))

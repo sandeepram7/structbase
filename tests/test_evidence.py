@@ -20,6 +20,9 @@ table = {"id": "t", "type": "table", "title": "", "rows": ROWS, "text": ""}
 assert find_headline(QUESTION, ANSWER) == "9.66 kg/m"
 assert find_headline("How long before backfilling?", "14 days [1]") == "14 days"
 assert find_headline("What sizes?", "Two sizes: 32 mm and 40 mm [1].") is None  # more than one value
+worked_out = "The table gives 9.66 kg/m [1]. So 12 metres weigh 12 x 9.66 = 115.92 kg."
+assert find_headline("How much would 12 metres weigh?", worked_out, ["115.92", "115.92"]) == "115.92 kg"
+assert find_headline("How much would 12 metres weigh?", worked_out) is None  # two values, none of them worked out
 assert find_headline("At what scale?", "On a scale of 1:50 [1].") is None  # no unit
 
 assert find_answer_row(QUESTION, ANSWER, table) == 1

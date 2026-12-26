@@ -90,14 +90,6 @@ def estimate_prompt_tokens(messages: list[dict]) -> int:
     return round(digits * CONFIG["tokens_per_digit"] + (len(text) - digits) * CONFIG["tokens_per_other_char"])
 
 
-def estimate_answer_seconds(messages: list[dict]) -> int:
-    """How long the live server will take, shown while the engineer waits. Reading time grows a
-    little faster than the prompt (attention), hence the squared term. Measured on the live server."""
-    tokens = estimate_prompt_tokens(messages)
-    seconds = CONFIG["read_seconds_per_token"] * tokens + CONFIG["read_seconds_per_token_squared"] * tokens**2
-    return round(seconds + CONFIG["write_seconds"])
-
-
 def summarise_timing(response: dict) -> dict:
     """Ollama reports durations in nanoseconds; reading the prompt dominates on a CPU."""
     return {
@@ -139,7 +131,11 @@ class AnswerWriter:
             raise ValueError(
                 f"prompt too long for the context window (about {estimate_prompt_tokens(messages)} tokens)"
             )
-        options = {"temperature": 0, "num_ctx": CONFIG["context_window_tokens"]}
+        options = {
+            "temperature": 0,
+            "num_ctx": CONFIG["context_window_tokens"],
+            "num_predict": CONFIG["tokens_kept_for_answer"],  # a model that repeats itself must not run on
+        }
         if self.cpu_threads:
             options |= {"num_gpu": 0, "num_thread": self.cpu_threads}
         # qwen3's thinking mode writes hundreds of hidden tokens first: far too slow on a CPU

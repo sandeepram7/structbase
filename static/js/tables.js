@@ -15,6 +15,7 @@ export async function findTables(query) {
   tableBox.replaceChildren();
   results.replaceChildren();
   closePage("tablesView");
+  byId("tableExamples").hidden = Boolean(query);
   if (!query) return;
   const tables = await callServer(`/api/tables?q=${encodeURIComponent(query)}`);
   if (request !== latest) return;
@@ -57,7 +58,7 @@ export async function openTable(id) {
     lines.forEach(other => other.setAttribute("aria-selected", other === line));
     const isMixed = mixedRows.includes(row);
     const placed = isMixed ? null : rowMarks(source, position, row);
-    openPassage(source, { placed, scrollTo: true, note: placed ? "Selected row marked in yellow" : "Whole table marked: this row could not be placed for certain" });
+    openPassage(source, { placed, note: placed ? "Selected row marked in yellow" : "Whole table marked: this row could not be placed for certain" });
   };
   const lines = rows.map((row, number) => {
     const line = make("tr", "", ...row.map(cell => make("td", "", cell)));
@@ -95,7 +96,7 @@ export async function openTable(id) {
       make("div", "filter", filterLabel, filter)),
     make("div", "table-scroll", make("table", "", head, body)),
     make("div", "part actions", copy, download, count)));
-  openPassage(source, { note: "Table marked in yellow" });
+  openPassage(source, { note: "Table marked in yellow", byItself: true });
 }
 
 export function showTableError(error) {

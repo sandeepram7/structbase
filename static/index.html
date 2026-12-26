@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Railway civil engineering books</title>
-<link rel="icon" href="data:,">
+<title>StructBase</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='3' fill='%23ffd21f'/%3E%3Cpath d='M6 6.5h12M6 17.5h12M12 6.5v11' stroke='%23141414' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script>
   // Before the first paint, so a saved choice does not flash. No choice: the device's own setting
@@ -13,55 +13,70 @@
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
+<aside id="sidebar" aria-label="Chats and tables">
+  <div class="side-top">
+    <a class="board new-chat" href="#/">StructBase</a>
+    <button type="button" class="icon-button" id="collapse"><svg class="icon" aria-hidden="true"><use href="icons.svg#sidebar"/></svg></button>
+  </div>
+  <a class="side-item new-chat" href="#/" id="newChat" title="New chat"><svg class="icon" aria-hidden="true"><use href="icons.svg#new"/></svg><span>New chat</span></a>
+  <button type="button" class="side-item" id="searchChats" title="Search chats"><svg class="icon" aria-hidden="true"><use href="icons.svg#search"/></svg><span>Search chats</span></button>
+  <input type="search" id="chatSearch" placeholder="Search chats" aria-label="Search chats" autocomplete="off" hidden>
+  <a class="side-item" href="#/tables" id="tablesTab" title="Tables"><svg class="icon" aria-hidden="true"><use href="icons.svg#table"/></svg><span>Tables</span></a>
+  <nav id="chats" aria-label="Past chats"></nav>
+  <button type="button" class="side-item" id="theme"><svg class="icon" aria-hidden="true"><use href="icons.svg#theme"/></svg><span></span></button>
+</aside>
+<div id="shade"></div>
+<div id="chatMenu" popover></div>
+<div id="notice" role="status" hidden></div>
+
+<div id="page">
 <header>
-  <h1>Railway civil engineering books</h1>
-  <nav aria-label="What to do">
-    <a href="#/" id="askTab">Ask a question</a>
-    <a href="#/tables" id="tablesTab">Find a table</a>
-  </nav>
-  <button type="button" id="theme"></button>
+  <button type="button" class="icon-button" id="openDrawer" aria-label="Show chats"><svg class="icon" aria-hidden="true"><use href="icons.svg#menu"/></svg></button>
+  <a class="board new-chat" href="#/">StructBase</a>
+  <a class="icon-button new-chat" href="#/" aria-label="New chat"><svg class="icon" aria-hidden="true"><use href="icons.svg#new"/></svg></a>
 </header>
 
 <main>
-  <section id="askView">
-    <div id="turns" aria-live="polite"></div>
-    <div id="starters"></div>
-    <div id="composer">
-      <form id="askForm" class="search-box">
-        <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" autocomplete="off" required
-          placeholder="Ask about Parts 1, 2 and 3"></textarea>
-        <button class="primary" id="askButton">Ask</button>
-      </form>
-      <div id="conversationActions" class="actions" hidden>
-        <button type="button" id="newTopic">Start a new topic</button>
-        <button type="button" id="copyAll">Copy all answers</button>
-      </div>
-    </div>
+  <section id="askView" class="empty">
+    <h1 id="welcome">What do you need to look up?</h1>
+    <div id="chat"><div id="turns" aria-live="polite"></div></div>
+    <button type="button" id="toLatest" aria-label="Go to the latest answer" title="Go to the latest answer" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <form id="askForm" novalidate>
+      <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" autocomplete="off" required></textarea>
+      <button id="askButton"><svg viewBox="0 0 24 24" aria-hidden="true"><rect class="stop-icon" x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/><path class="ask-icon" d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <p id="tooLong" class="small muted" hidden>A question can have at most 500 characters.</p>
+    <ul id="examples"></ul>
   </section>
 
-  <section id="tablesView" hidden>
+  <section id="tablesView" class="reading" hidden>
+    <h1>Find a table</h1>
     <form id="tablesForm" class="search-box">
       <input id="tableQuery" type="search" aria-label="Words in the table" minlength="2" maxlength="500" autocomplete="off" required
-        placeholder="A few words: square hollow, IS 4923, bearing capacity">
+        placeholder="Words in the table, or an IS code">
       <button class="primary">Find</button>
     </form>
+    <div id="tableExamples" class="actions"><span class="muted">For example</span><a href="#/tables/square%20hollow">square hollow</a><a href="#/tables/IS%204923">IS 4923</a><a href="#/tables/bearing%20capacity">bearing capacity</a></div>
     <div id="tableResults" aria-live="polite"></div>
     <div id="table"></div>
   </section>
 
-  <section id="auditView" hidden></section>
+  <section id="auditView" class="reading" hidden></section>
 
-  <aside id="viewer" class="sheet" aria-label="Book page" hidden>
+  <aside id="viewer" aria-label="Book page" hidden>
     <div class="viewer-bar">
       <div class="viewer-where"><strong id="viewerTitle"></strong><span id="viewerNote"></span></div>
-      <div id="viewerControls">
-        <button type="button" id="previousPage">Previous page</button>
-        <button type="button" id="nextPage">Next page</button>
-        <a class="button" id="fullSize" target="_blank" rel="noopener">Full size</a>
-      </div>
+      <button type="button" class="icon-button" id="previousPage" aria-label="Previous page" title="Previous page"><svg class="icon" aria-hidden="true"><use href="icons.svg#previous"/></svg></button>
+      <button type="button" class="icon-button" id="nextPage" aria-label="Next page" title="Next page"><svg class="icon" aria-hidden="true"><use href="icons.svg#next"/></svg></button>
+      <button type="button" class="icon-button" id="zoomOut" aria-label="Smaller" title="Smaller"><svg class="icon" aria-hidden="true"><use href="icons.svg#zoomOut"/></svg></button>
+      <button type="button" class="icon-button" id="zoomIn" aria-label="Larger" title="Larger"><svg class="icon" aria-hidden="true"><use href="icons.svg#zoomIn"/></svg></button>
+      <a class="icon-button" id="fullSize" target="_blank" rel="noopener" aria-label="Open in a new tab" title="Open in a new tab"><svg class="icon" aria-hidden="true"><use href="icons.svg#expand"/></svg></a>
+      <button type="button" class="icon-button" id="closeViewer" aria-label="Close the book page" title="Close the book page"><svg class="icon" aria-hidden="true"><use href="icons.svg#close"/></svg></button>
     </div>
     <div id="viewerScan" tabindex="0" aria-label="Scan of the book page"></div>
   </aside>
 </main>
+</div>
+<svg id="leader" aria-hidden="true"><path id="leaderLine" pathLength="1"/><path id="leaderTip"/></svg>
 </body>
 </html>

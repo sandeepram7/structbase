@@ -39,6 +39,13 @@ LIST_MARKER = re.compile(r"(?m)^\s*\d{1,2}[.)](?=\s|$)")
 CALCULATION = re.compile(
     r"(?<![\d.])(\d[\d,]*(?:\.\d+)?)[^\d=+*×x÷/-]{0,20}([+*×x÷/-])\s*(\d[\d,]*(?:\.\d+)?)[^\d=+*×÷]{0,20}=\s*(\d[\d,]*(?:\.\d+)?)"
 )
+# The same calculation in other clothes: "9.66 kg/m × 12 m = **115.92 kg**", "$12 \\times 9.66 = 115.92$"
+PLAIN_CALCULATION = [
+    (re.compile(r"\*\*|\$|\\[,;]|\\(?:text|mathrm)\b|[{}]"), ""),
+    (re.compile(r"\\times\b|\\cdot\b|\b(?:multiplied by|times)\b"), "×"),
+    (re.compile(r"\bequals\b"), "="),
+    (re.compile(r"(?<=[^\W\d])/(?=[^\W\d])"), " per "),  # the "/" of a unit is not a division
+]
 OPERATIONS = {"+": operator.add, "-": operator.sub, "÷": operator.truediv, "/": operator.truediv}
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
@@ -46,6 +53,8 @@ SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 def find_calculations(text: str, known: set) -> dict:
     """Results of correct calculations on known numbers: {98.64: "12 × 8.22"}. A result may be used in
     the next calculation."""
+    for pattern, plain in PLAIN_CALCULATION:
+        text = pattern.sub(plain, text)
     results = {}
     for left, sign, right, result in CALCULATION.findall(text):
         values = [number_value(raw) for raw in (left, right, result)]

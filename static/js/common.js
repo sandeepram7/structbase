@@ -16,28 +16,34 @@ export function makeButton(text, onClick, className) {
   return button;
 }
 
+export function makeIcon(name) {
+  const [svg, use] = ["svg", "use"].map(tag => document.createElementNS("http://www.w3.org/2000/svg", tag));
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  use.setAttribute("href", `icons.svg#${name}`);
+  svg.append(use);
+  return svg;
+}
+
 export function makeLink(text, href, className) {
   const link = make("a", className, text);
   link.href = href;
   return link;
 }
 
-// Puts a view's current link in the address bar, and in its tab so that coming back returns to it.
-export function setAddress(tab, view, address) {
-  byId(tab).href = address;
-  if (!byId(view).hidden) history.replaceState(null, "", address);
-}
+// Room for the book page beside the text. Without it, the page opens over the text, only when asked for.
+export const isWide = () => window.innerWidth > 1000;
 
 // One titled part of a sheet
 export function makePart(title, ...children) {
   return make("div", "part", title ? make("h2", "", title) : null, ...children);
 }
 
-export async function callServer(url, body) {
-  const response = await fetch(url, body && {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+export async function callServer(url, body, signal) {
+  const request = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
+  const response = await fetch(url, { ...request, signal }).catch(error => {
+    if (error.name === "AbortError") throw error;
+    throw new Error("The server could not be reached. Check your connection.");
   });
   if (!response.ok) {
     const detail = (await response.json().catch(() => ({}))).detail;

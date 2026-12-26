@@ -1,6 +1,6 @@
-# Ask the Indian Railways Civil Engineering Books
+# StructBase
 
-An engineer types a question and gets an answer written only from three Indian Railways civil engineering books (about 2,500 scanned pages). Every sentence cites its source, every number in the answer is checked against that source, and the scanned book page opens with the source marked, down to the single table row when the answer is one value. Tables can also be looked up directly, by a person or by other software, without the LLM.
+Questions and answers from the Indian Railways civil engineering books. An engineer types a question and gets an answer written only from three Indian Railways civil engineering books (about 2,500 scanned pages). Every sentence cites its source, every number in the answer is checked against that source, and the scanned book page opens with the source marked, down to the single table row when the answer is one value. Tables can also be looked up directly, by a person or by other software, without the LLM.
 
 The answer is written by a small open source LLM (qwen3 4B) that runs fully offline on an ordinary CPU, with no access to the internet. Every answer is saved with the full trail of how it was produced.
 
@@ -10,7 +10,7 @@ The answer is written by a small open source LLM (qwen3 4B) that runs fully offl
 
 **Live site:** https://151-185-52-53.sslip.io
 
-The server is an 8 core CPU machine with no graphics card. Search results appear in about a second. A typical answer takes 15 to 30 seconds; questions that pull in very large tables take up to about 3 minutes, because the model must read the whole table.
+The server is an 8 core CPU machine with no graphics card. Search results appear in about a second. A typical answer takes 15 to 30 seconds; questions that pull in very large tables take 3 to 4 minutes, because the model must read the whole table.
 
 Questions to try:
 
@@ -25,9 +25,9 @@ Questions to try:
 
 ## What you see
 
-**Ask a question.** The best matching book page opens as soon as the search finishes, so an engineer can start reading while the answer is written. The answer then shows, in this order:
+**Ask a question.** The conversation is on the left and the book page on the right. The best matching page opens as soon as the search finishes, so an engineer can start reading while the answer is written. When the answer is one value, a line joins it to the marked row on the page. The page can be turned, zoomed and opened in its own tab. The answer shows, in this order:
 
-1. **The value**, large, when the answer is a single value (9.66 kg/m). Otherwise the full answer.
+1. **The value**, large, when the answer is a single value (9.66 kg/m) or the result of a calculation. Otherwise the full answer.
 2. **What the check found**, for example "Number found in the source".
 3. **The source**: book, clause or appendix, printed page and title.
 4. **What the book says**: for a table value, a cut-out of the scan with the column headings and the answer's row; for text, the sentence it rests on.
@@ -44,11 +44,13 @@ Questions to try:
 | Do not use this answer        | A number appears in none of the passages. The model gets one retry with the failing numbers named; if it still fails, the answer is hidden      |
 | No answer found               | The 5 best passages do not answer the question. "Look further" reads the 10 ranked after them                                                  |
 
-**Ask follow-ups.** Decisions take more than one question, so each answer can be followed by "and for 4.0 mm?" or "which of the two is lighter?". The model first writes the follow-up out as a full question, which is shown as "Understood as: ..." and can be changed. That question is then answered from the books and checked like any other: earlier answers help to understand the question, but are never a source. One link opens the whole conversation, and all its answers can be copied with their sources.
+**Ask follow-ups.** Decisions take more than one question, so each answer can be followed by "and for 4.0 mm?" or "which of the two is lighter?". The model first writes the follow-up out as a full question, which is shown as "Understood as: ..." and can be changed. That question is then answered from the books and checked like any other: earlier answers help to understand the question, but are never a source. One link opens the whole conversation, and all its answers can be copied with their sources. The latest question can be edited in place, and Stop ends an answer that is no longer wanted, which also frees the model for the next question.
+
+**Come back to earlier chats.** The sidebar lists them by day, with search. Each one can be renamed, linked to or deleted, and a delete can be undone for a few seconds. The list is kept in the visitor's own browser, so deleting a chat clears it there; the audit record on the server stays.
 
 **Ask for pages.** "Give me the pages that talk about hollow steel", then "what about stainless steel?", then "now pages that talk about both". The model works out which topics are meant, their other names, and whether they must be on the same page. Code then searches every piece of the three books, so the list is complete for those words, not limited to the 5 passages a normal answer reads. The words searched for are shown and can be changed. Pages with the topic in a heading come first, and passages that seem to be about it in other words are listed separately.
 
-The page has a light and a dark mode. It follows the device until the button at the top is used.
+The page has a light and a dark mode. It follows the device until the button in the sidebar is used. On a phone, the sidebar slides in and the book page opens over the conversation.
 
 **Find a table.** Search the 625 tables by a few words, a clause or an IS code. Filter a table's rows, click a row to see it marked on the scan, copy it with its source, or download the table as CSV. No LLM is involved, so it answers at once.
 
@@ -165,7 +167,7 @@ The 2 misses: "seas" instead of the book's "oceans" put the correct passage at r
 
 "Look further" on those 2 questions answers the first correctly and still says "No answer found" for the second. On the 10 questions the books do not answer, it refuses all 10.
 
-**Follow-ups** (full report: [evals/follow_up_report.md](evals/follow_up_report.md)). 16 messages sent after an earlier question: 11 that depend on it and 5 new topics. All 16 were understood, and all 16 answers were right. They were also used while building this feature, so new conversations will do somewhat worse.
+**Follow-ups** (full report: [evals/follow_up_report.md](evals/follow_up_report.md)). 18 messages sent after an earlier question: 13 that depend on it and 5 new topics. All 18 were understood, and all 18 answers were right. They were also used while building this feature, so new conversations will do somewhat worse.
 
 **Page lists.** 6 requests, compared with a separate plain reading of every piece. Every expected page was listed: 15 of 15 for hollow steel sections, 54 of 54 for stainless steel, 206 of 206 for aluminium, 13 of 13 for glass with stainless steel, 5 of 5 for termite control, and 2 of 2 for bamboo with termites. Up to 11 more pages were listed per request, where the words are close together but not side by side.
 
@@ -299,7 +301,7 @@ This copies the committed files, the search index and the PDFs, installs Ollama,
 | `python evals/eval_correctness.py`               | Does each saved answer state the fact the book gives; every fact is first confirmed to be in its key passage | parsed units  |
 | `python evals/eval_paraphrases.py`               | The 30 new phrasings through search, the LLM and the checker                                                 | index, Ollama |
 | `python evals/eval_look_further.py`              | "Look further" on the 2 missed phrasings and the 10 questions the books do not answer                        | index, Ollama |
-| `python evals/eval_follow_ups.py`                | 16 follow-ups and new topics through the whole system                                                        | index, Ollama |
+| `python evals/eval_follow_ups.py`                | 18 follow-ups and new topics through the whole system                                                        | index, Ollama |
 | `python evals/eval_page_finder.py`               | Page lists against a separate plain reading of every piece                                                   | index, Ollama |
 | `python evals/eval_checker.py`                   | The checker over every saved answer                                                                          | index         |
 | `python evals/answer_report.py`                  | Compares saved answer runs                                                                                   | index         |
@@ -326,7 +328,7 @@ Run each with `envs/app/Scripts/python`. The questions and answer keys are in [e
 | `audit_log.py`                           | Writes and finds audit records                                             |
 | `ollama_client.py`, `config_loader.py` | Talking to Ollama, reading the settings                                    |
 | `config.json`                            | Every setting, with a note on each                                         |
-| `static/`                                | The web page: `index.html`, `style.css` and one script per view in `js/` |
+| `static/`                                | The web page: `index.html`, `style.css`, `icons.svg` and one script per job in `js/` (asking, sidebar, book page, tables, audit) |
 | `deploy/`                                | Docker Compose, Caddy, and the server setup scripts                        |
 | `tests/`                                 | Pass or fail tests                                                         |
 | `evals/`                                 | The test questions, evaluation scripts, reports and every saved answer run |
@@ -362,7 +364,7 @@ Every tunable value is in [config.json](config.json), with a note explaining it.
 - **139 table rows may mix two printed rows.** On crooked scans, OCR sometimes takes cells of one row from two printed lines. These rows (in 54 tables, a few of them false alarms) are found by comparing cell positions. An answer resting on one is not certified, and the table view and CSV carry a warning. Smaller mixes can go unnoticed.
 - **Only simple, written out calculations.** "How much would 12 metres weigh?" works, because the answer shows 12 × 8.22 = 98.64 and code repeats it. The check proves the arithmetic, not that it was the right calculation to do. Structural design is not attempted.
 - **Page lists find words.** A page about the topic that uses none of the words searched for is not in the count. The words can be edited, and a few passages close in meaning are offered separately.
-- **One question at a time.** A second visitor waits for the first answer to finish.
+- **One question at a time.** A second visitor waits for the first answer to finish or be stopped.
 - **Unusual wording can miss.** A synonym the book does not use, or an abbreviation, can push the right passage out of the top 5 or keep the model from using it (2 of 30 new phrasings; "Look further" recovers one).
 - **The test set is small and written by us.** 45 questions means one question is about 2%. The seat rule was designed using these same questions.
 
