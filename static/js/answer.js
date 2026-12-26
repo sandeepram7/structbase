@@ -6,7 +6,7 @@
 import { byId, callServer, copyText, isWide, linkLabel, make, makeButton, makeLink, makeIcon, makePart, passageTitle, plural, saveEvent } from "./common.js";
 
 import { closePage, drawPage, isPageOpen, makeRowStrip, rowMarks, viewerFor } from "./scan.js";
-import { rememberChat, setOpenChat, setWaitingChat } from "./sidebar.js";
+import { rememberChat, setOpenChat, setWaitingChat, showNotice } from "./sidebar.js";
 
 const openPassage = viewerFor("askView");
 
@@ -359,10 +359,12 @@ function addTurn(typed) {
 }
 
 function showQuestionOf(turn) {
-  turn.question.replaceChildren(makeButton("Edit", () => editQuestion(turn, turn.typed), "quiet edit"), make("p", "asked", turn.typed));
+  const copy = makeButton("Copy", () => copyText(turn.typed, copy), "quiet");
+  const edit = makeButton("Edit", () => editQuestion(turn, turn.typed), "quiet edit");
+  turn.question.replaceChildren(make("div", "question-tools", copy, edit), make("p", "asked", turn.typed));
 }
 
-// The latest question is changed where it stands, and its answer is replaced
+// A question is changed where it stands and asked again. The turns after it built on the old one, so they go too.
 function editQuestion(turn, text) {
   if (running) return;
   const field = make("textarea");
@@ -372,9 +374,9 @@ function editQuestion(turn, text) {
   const cancel = () => showQuestionOf(turn);
   const send = () => {
     const typed = field.value.trim();
-    if (typed.length < 3) return;
-    turns.pop();
-    turn.element.remove();
+    if (typed.length < 3 || running) return;
+    if (turns.slice(turns.indexOf(turn) + 1).some(later => later.result)) keepAsOwnChat();
+    for (const removed of turns.splice(turns.indexOf(turn))) removed.element.remove();
     ask(typed);
   };
   field.onkeydown = event => {
@@ -387,10 +389,23 @@ function editQuestion(turn, text) {
   field.focus();
 }
 
+// The chat as it is now stays in the sidebar, and what is asked next becomes a new one
+function keepAsOwnChat() {
+  rememberAnswers();
+  setOpenChat(null);
+  history.replaceState(null, "", "#/");  // so that the kept chat can be opened from the sidebar
+  showNotice("The chat before this edit is kept in the sidebar");
+}
+
+function rememberAnswers() {
+  const answered = turns.filter(turn => turn.result).map(turn => turn.result);
+  rememberChat(answered[0].typed, answered.map(result => result.record_id));
+}
+
 // How a follow-up was understood. The engineer can correct it before trusting the answer.
 function showUnderstood(turn, typed, question) {
   turn.understood.replaceChildren(...typed === question ? [] : ["Understood as: ", question, " ",
-    turn === turns.at(-1) ? makeButton("Change", () => editQuestion(turn, question), "link") : ""]);
+    makeButton("Change", () => editQuestion(turn, question), "link edit")]);
 }
 
 // Turns the book to a turn's page
@@ -480,6 +495,7 @@ function updateButton() {
   const button = byId("askButton");
   const name = running ? "Stop" : "Ask";
   button.classList.toggle("stops", Boolean(running));
+  byId("askView").classList.toggle("answering", Boolean(running));
   button.title = name;
   button.setAttribute("aria-label", name);
   button.disabled = !running && box.value.trim().length < 3;
@@ -514,8 +530,7 @@ async function answerInto(turn, typed, { after, fullQuestion, lookFurther = fals
     const result = await askServer("/api/answer", { q: question, look_further: lookFurther, typed, after, link_label: linkLabel });
     if (isStale()) return;
     fillTurn(turn, result);
-    const answered = turns.filter(other => other.result).map(other => other.result);
-    rememberChat(answered[0].typed, answered.map(other => other.record_id));
+    rememberAnswers();
     if (!byId("askView").hidden) history.replaceState(null, "", `#/answer/${result.record_id}`);
     if (turnInView === turn) openResult(turn);
     if (document.hidden) document.title = `Answer ready | ${turns[0].typed}`;  // for whoever waits in another tab

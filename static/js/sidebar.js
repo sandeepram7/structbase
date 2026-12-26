@@ -128,19 +128,23 @@ function rename(chat, row) {
   input.select();
 }
 
-// Deleting is done at once and can be undone, which is quicker and safer than asking each time
 let hideNotice = null;
 
+export function showNotice(...parts) {
+  const notice = byId("notice");
+  notice.replaceChildren(...parts);
+  notice.hidden = false;
+  clearTimeout(hideNotice);
+  hideNotice = setTimeout(() => { notice.hidden = true; }, 7000);
+}
+
+// Deleting is done at once and can be undone, which is quicker and safer than asking each time
 function deleteChats(ids) {
   const before = readChats();
   saveChats(before.filter(chat => !ids.includes(chat.id)));
   if (ids.includes(openChat)) byId("newChat").click();
-  const notice = byId("notice");
-  const undo = makeButton("Undo", () => { saveChats(before); notice.hidden = true; }, "link");
-  notice.replaceChildren(ids.length > 1 ? `${ids.length} chats deleted` : "Chat deleted", undo);
-  notice.hidden = false;
-  clearTimeout(hideNotice);
-  hideNotice = setTimeout(() => { notice.hidden = true; }, 7000);
+  const undo = makeButton("Undo", () => { saveChats(before); byId("notice").hidden = true; }, "link");
+  showNotice(ids.length > 1 ? `${ids.length} chats deleted` : "Chat deleted", undo);
 }
 
 // ---------- Search ----------
