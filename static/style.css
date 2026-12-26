@@ -125,6 +125,10 @@ main > section { min-height: 0; width: 100%; }
 .warning { font-size: 15px; color: var(--check); max-width: 580px; }
 .actions { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; font-size: 15px; }
 .actions .last { margin-left: auto; }
+.feedback { display: flex; align-items: center; margin-left: -8px; }
+.feedback.is-open { flex-basis: 100%; margin-left: 0; }
+.feedback-form { display: flex; gap: 8px; width: 100%; }
+.feedback-form input { flex: 1; min-width: 0; }
 .answer .part { margin-top: 6px; }
 .part > h2 { font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 4px; }
 .links li { padding: 3px 0; }

@@ -1,6 +1,6 @@
 // Find a table: look one up by a few words, filter its rows, see the row on the scan. No LLM involved.
 
-import { byId, callServer, copyText, make, makeButton, makeLink, passageTitle, plural, untitledTable } from "./common.js";
+import { byId, callServer, copyText, make, makeButton, makeLink, passageTitle, plural, saveEvent, untitledTable } from "./common.js";
 import { closePage, rowMarks, viewerFor } from "./scan.js";
 
 const openPassage = viewerFor("tablesView");
@@ -19,12 +19,14 @@ export async function findTables(query) {
   if (!query) return;
   const tables = await callServer(`/api/tables?q=${encodeURIComponent(query)}`);
   if (request !== latest) return;
+  saveEvent("tables_searched", query);
   if (!tables.length) {
     results.replaceChildren(make("p", "sheet part", `No table contains "${query}". Try fewer words, or a word printed in the table itself.`));
     return;
   }
   const buttons = tables.map(table => {
-    const button = makeButton("", () => {
+    const button = makeButton("", event => {
+      if (event.isTrusted) saveEvent("table_opened", table.id);  // the first one opens by itself
       buttons.forEach(other => other.setAttribute("aria-pressed", other === button));
       openTable(table.id);
     });

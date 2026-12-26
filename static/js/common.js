@@ -55,7 +55,12 @@ export async function callServer(url, body, signal) {
     const detail = (await response.json().catch(() => ({}))).detail;
     throw new Error(typeof detail === "string" ? detail : "The server did not accept this request. Check the text and try again.");
   }
-  return response.json();
+  return response.status === 204 ? null : response.json();
+}
+
+// Feedback, and what was used besides asking, for the events log. The page never waits for it.
+export function saveEvent(kind, about, comment) {
+  return callServer("/api/event", { kind, about: about.slice(0, 500), comment, link_label: linkLabel }).catch(() => {});
 }
 
 export async function copyText(text, button) {

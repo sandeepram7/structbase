@@ -1,7 +1,7 @@
 // The full audit of one answer, written to be read: where each number came from, what was read, and the
 // model's own words before any check.
 
-import { byId, callServer, make, makeButton, makeLink, makePart, passageTitle } from "./common.js";
+import { byId, callServer, make, makeButton, makeLink, makePart, passageTitle, saveEvent } from "./common.js";
 import { closePage, viewerFor } from "./scan.js";
 
 const openPassage = viewerFor("auditView");
@@ -42,6 +42,7 @@ export async function openAudit(id) {
     view.replaceChildren(make("p", "sheet part", error.message));
     return;
   }
+  saveEvent("audit_opened", id);
 
   const numbers = result.numbers.length
     ? makeTable(["Number", "Where it comes from"], result.numbers.map(number => [number.number, numberOrigin(number, result.cited)]))

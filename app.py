@@ -13,6 +13,7 @@ import csv
 import io
 import logging
 import re
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -39,6 +40,7 @@ RESULT_FIELDS = (
     "question", "typed", "after", "answer", "status", "flags", "moves", "numbers", "cited", "timing", "looked_further",
 )  # fmt: skip
 
+LINK_LABEL = r"^[a-z0-9-]{1,20}$"  # "friend" when the page was opened as /?from=friend
 LONGEST_CONVERSATION = 30  # answers opened by one link
 
 pipeline = AnswerPipeline()
@@ -61,7 +63,14 @@ class Question(BaseModel):
     # For a follow-up: q is the full question from /api/understand. Both are kept in the audit record
     typed: str | None = Field(None, max_length=CONFIG["question_max_chars"])
     after: str | None = Field(None, max_length=32)  # the record id of the answer it follows
-    link_label: str | None = Field(None, pattern=r"^[a-z0-9-]{1,20}$")  # "friend" when opened as /?from=friend
+    link_label: str | None = Field(None, pattern=LINK_LABEL)
+
+
+class Event(BaseModel):
+    kind: Literal["useful", "not_useful", "stopped", "tables_searched", "table_opened", "audit_opened"]
+    about: str = Field(max_length=CONFIG["question_max_chars"])  # a record id, a table id, or the words typed
+    comment: str | None = Field(None, max_length=CONFIG["question_max_chars"])  # what was wrong with the answer
+    link_label: str | None = Field(None, pattern=LINK_LABEL)
 
 
 class FollowUp(BaseModel):
@@ -297,6 +306,12 @@ def audit_record(record_id: str) -> dict:
     if entry is None:
         raise HTTPException(404, "There is no answer with this link.")
     return entry
+
+
+@app.post("/api/event", status_code=204)
+def save_event(event: Event) -> None:
+    """Feedback on an answer, and what else was used on the page. It says nothing about who did it."""
+    audit_log.record_event(event.model_dump(exclude_none=True))
 
 
 # ---------- Table lookup: no LLM, for the page and for other software ----------

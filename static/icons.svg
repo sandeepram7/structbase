@@ -14,5 +14,7 @@
   <symbol id="zoomIn" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5"/></symbol>
   <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5L13 11M10 19.5H4.5V14M4.5 19.5L11 13"/></symbol>
   <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="up" viewBox="0 0 24 24"><path d="M7.5 11v8.5H4V11zM7.5 11l4-7c1.5 0 2.5 1 2.5 2.5V10h4.3c1.1 0 1.9 1 1.7 2.1l-1.2 6c-.2.8-.9 1.4-1.7 1.4H7.5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="M7.5 13V4.5H4V13zM7.5 13l4 7c1.5 0 2.5-1 2.5-2.5V14h4.3c1.1 0 1.9-1 1.7-2.1l-1.2-6c-.2-.8-.9-1.4-1.7-1.4H7.5"/></symbol>
   <symbol id="menu" viewBox="0 0 24 24"><path d="M4 7.5h16M4 16.5h16"/></symbol>
 </svg>

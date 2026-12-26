@@ -17,6 +17,7 @@ PASSAGE_FIELDS = ("id", "book", "clause", "title", "pdf_pages", "printed_pages",
 class AuditLog:
     def __init__(self, path: Path, embedding_model: str):
         self.path = path
+        self.events_path = path.with_name("events.jsonl")
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self.embedding_model = embedding_model
         self.lock = threading.Lock()  # two answers finishing together must not interleave their lines
@@ -46,10 +47,18 @@ class AuditLog:
             "embedding_model": self.embedding_model,
             "timing": result["timing"],
         }
-        line = json.dumps(entry, ensure_ascii=False)
-        with self.lock, open(self.path, "a", encoding="utf-8") as file:
-            file.write(line + "\n")
+        self._append(self.path, entry)
         return record_id
+
+    def record_event(self, event: dict) -> None:
+        """What a visitor did besides asking: feedback on an answer, Stop, a table or an audit trail opened.
+        Kept apart from the answers, so that an answer's record never changes after it is written."""
+        self._append(self.events_path, {"time_utc": datetime.now(UTC).isoformat(timespec="seconds"), **event})
+
+    def _append(self, path: Path, entry: dict) -> None:
+        line = json.dumps(entry, ensure_ascii=False)
+        with self.lock, open(path, "a", encoding="utf-8") as file:
+            file.write(line + "\n")
 
     def conversation(self, record_id: str, longest: int) -> list[dict]:
         """A record and the ones it followed on from, oldest first."""

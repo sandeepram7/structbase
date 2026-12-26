@@ -3,7 +3,7 @@
 // Every follow-up is first written out as a full question ("and for 4.0 mm?" -> "What is the weight...")
 // and then answered from the books like any other. The full question is always shown.
 
-import { byId, callServer, copyText, isWide, linkLabel, make, makeButton, makeLink, makePart, passageTitle, plural } from "./common.js";
+import { byId, callServer, copyText, isWide, linkLabel, make, makeButton, makeLink, makeIcon, makePart, passageTitle, plural, saveEvent } from "./common.js";
 
 import { closePage, drawPage, isPageOpen, makeRowStrip, rowMarks, viewerFor } from "./scan.js";
 import { rememberChat, setOpenChat, setWaitingChat } from "./sidebar.js";
@@ -143,8 +143,39 @@ function makeActions(result, outcome) {
   const before = turns.findIndex(turn => turn.result === result);
   if (before > 0) add("Copy all answers", () => turns.filter(turn => turn.result).map(turn => answerAsText(turn.result)).join("\n\n"));
   add("Copy link", () => `${location.origin}/#/answer/${result.record_id}`);
-  actions.append(makeLink("Audit trail", `#/audit/${result.record_id}`, "quiet"));
+  actions.append(makeLink("Audit trail", `#/audit/${result.record_id}`, "quiet"), makeFeedback(result));
   return actions;
+}
+
+// Thumbs up or down. Down also offers a line to say what was wrong
+function makeFeedback(result) {
+  const box = make("div", "feedback");
+  const thank = () => box.replaceChildren(make("span", "muted", "Thank you"));
+  const addThumb = (icon, name, onClick) => {
+    const button = makeButton("", onClick, "icon-button");
+    button.append(makeIcon(icon));
+    button.title = name;
+    button.setAttribute("aria-label", name);
+    box.append(button);
+  };
+  addThumb("up", "Useful", () => { saveEvent("useful", result.record_id); thank(); });
+  addThumb("down", "Not useful", () => {
+    saveEvent("not_useful", result.record_id);
+    const input = make("input");
+    input.maxLength = 500;
+    input.placeholder = "What was wrong or missing? (optional)";
+    input.setAttribute("aria-label", "What was wrong or missing");
+    const form = make("form", "feedback-form", input, make("button", "", "Send"));
+    form.onsubmit = event => {
+      event.preventDefault();
+      if (input.value.trim()) saveEvent("not_useful", result.record_id, input.value.trim());
+      thank();
+    };
+    box.classList.add("is-open");
+    box.replaceChildren(form);
+    input.focus();
+  });
+  return box;
 }
 
 function makePassageList(title, result) {
@@ -557,6 +588,7 @@ byId("askForm").onsubmit = event => {
   if (event.submitter === byId("askButton") && running) {
     const turn = turns.at(-1).result ? turns.find(turn => turn.body.querySelector(".working")) : turns.at(-1);
     stopAnswering();
+    saveEvent("stopped", turn.typed);
     setWaitingChat(null);
     if (turn.result) fillTurn(turn, turn.result);  // it was looking further: back to what it had
     else showAskAgain(turn, "Stopped");

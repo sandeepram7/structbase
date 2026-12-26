@@ -203,7 +203,9 @@ Every answer the site gives is appended as one line to `logs/audit.jsonl`. A rec
 
 "Full audit of this answer" shows the record as a readable page: where each number came from, the passages read and how each was found, and the model's own words before the check. The same record is available as data at `/api/record/<id>`. Record ids are random, so records cannot be listed by guessing.
 
-**Privacy:** records keep the questions people type. The only other thing stored about a visitor is the label of the link they used, if it had one (`/?from=friend`). The start page says that questions are saved.
+**Feedback and use:** each answer can be marked useful or not, with a line on what was wrong. That, and each Stop, table search, table opened and audit trail opened, goes to a separate file, `logs/events.jsonl`, so an answer's own record never changes after it is written.
+
+**Privacy:** the logs keep what people type and what they open. The only thing stored about the visitor is the label of the link they used, if it had one (`/?from=friend`). The start page says that this is saved.
 
 ---
 
@@ -294,6 +296,7 @@ This copies the committed files, the search index and the PDFs, installs Ollama,
 | `python tests/test_evidence.py`                  | The marked row, quoted sentence and large value; nothing when unsure                                         | nothing       |
 | `python tests/test_follow_up.py`                 | When a rewritten follow-up is used, and when the typed words are kept                                        | nothing       |
 | `python tests/test_page_finder.py`               | Reading the page request, combining topics, and dropping unsafe names                                        | nothing       |
+| `python tests/test_events.py`                    | Feedback is saved apart from the answers                                                                     | nothing       |
 | `python tests/test_table_positions.py`           | Row positions are in order and on the right page                                                             | parsed units, index |
 | `python tests/test_search.py`                    | Search finds 4 passages confirmed by eye on the real pages                                                   | index, Ollama |
 | `python evals/eval_retrieval.py`                 | The 45 question search test, 5 setups compared                                                               | index, Ollama |
