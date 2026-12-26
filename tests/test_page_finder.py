@@ -13,6 +13,7 @@ request = read_reply('{"topics": [{"name": "a b", "also": ["AB"]}, {"name": "c"}
 assert request["together"] and request["topics"][0]["names"] == ["a b", "AB"]
 assert search_expression(["hollow section", "SHS"]) == 'NEAR("hollow" "section", 6) OR "SHS"'
 assert understand_request(None, "What is the weight of a 72 x 72 section?") is None  # never reaches the LLM
+assert understand_request(None, "What does the book mention about curing?") is None
 
 
 class FakeIndex:

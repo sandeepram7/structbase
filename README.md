@@ -48,7 +48,7 @@ Questions to try:
 
 **Come back to earlier chats.** The sidebar lists them by day, with search. Each one can be renamed, linked to or deleted, and a delete can be undone for a few seconds. The list is kept in the visitor's own browser, so deleting a chat clears it there; the audit record on the server stays.
 
-**Ask for pages.** "Give me the pages that talk about hollow steel", then "what about stainless steel?", then "now pages that talk about both". The model works out which topics are meant, their other names, and whether they must be on the same page. Code then searches every piece of the three books, so the list is complete for those words, not limited to the 5 passages a normal answer reads. The words searched for are shown and can be changed. Pages with the topic in a heading come first, and passages that seem to be about it in other words are listed separately.
+**Ask for pages.** "Where is hollow steel mentioned?" or "give me the pages that talk about hollow steel", then "what about stainless steel?", then "now pages that talk about both". The model works out which topics are meant, their other names, and whether they must be on the same page. Code then searches every piece of the three books, so the list is complete for those words, not limited to the 5 passages a normal answer reads. The words searched for are shown and can be changed. Pages with the topic in a heading come first, and passages that seem to be about it in other words are listed separately.
 
 The page has a light and a dark mode. It follows the device until the button in the sidebar is used. On a phone, the sidebar slides in and the book page opens over the conversation.
 
@@ -167,9 +167,9 @@ The 2 misses: "seas" instead of the book's "oceans" put the correct passage at r
 
 "Look further" on those 2 questions answers the first correctly and still says "No answer found" for the second. On the 10 questions the books do not answer, it refuses all 10.
 
-**Follow-ups** (full report: [evals/follow_up_report.md](evals/follow_up_report.md)). 18 messages sent after an earlier question: 13 that depend on it and 5 new topics. All 18 were understood, and all 18 answers were right. They were also used while building this feature, so new conversations will do somewhat worse.
+**Follow-ups** (full report: [evals/follow_up_report.md](evals/follow_up_report.md)). 19 messages sent after an earlier question: 14 that depend on it and 5 new topics. All 19 were understood, and all 19 answers were right. They were also used while building this feature, so new conversations will do somewhat worse.
 
-**Page lists.** 6 requests, compared with a separate plain reading of every piece. Every expected page was listed: 15 of 15 for hollow steel sections, 54 of 54 for stainless steel, 206 of 206 for aluminium, 13 of 13 for glass with stainless steel, 5 of 5 for termite control, and 2 of 2 for bamboo with termites. Up to 11 more pages were listed per request, where the words are close together but not side by side.
+**Page lists.** 12 requests in different wordings, compared with a separate plain reading of every piece. Every expected page was listed: 15 of 15 for hollow steel sections, 54 of 54 for stainless steel, 206 of 206 for aluminium, 13 of 13 for glass with stainless steel, 5 of 5 for termite control, 2 of 2 for bamboo with termites, 17 of 17 for bamboo, 12 of 12 for geotextiles, and 5 of 5 for the exact words "hollow steel". Where a topic has another name ("hollow section" for hollow steel) or its words are close together but not side by side, more pages are listed. All 9 ordinary questions with similar words, such as "Where should weep holes be provided?", were answered normally.
 
 **Row marking.** 8,133 of 8,350 table rows (97%) have a known place on the scan. For the rest, the whole table is marked.
 
@@ -203,7 +203,7 @@ Every answer the site gives is appended as one line to `logs/audit.jsonl`. A rec
 
 "Full audit of this answer" shows the record as a readable page: where each number came from, the passages read and how each was found, and the model's own words before the check. The same record is available as data at `/api/record/<id>`. Record ids are random, so records cannot be listed by guessing.
 
-**Privacy:** records keep the questions people type. Nothing else about the visitor is stored.
+**Privacy:** records keep the questions people type. The only other thing stored about a visitor is the label of the link they used, if it had one (`/?from=friend`). The start page says that questions are saved.
 
 ---
 
@@ -301,7 +301,7 @@ This copies the committed files, the search index and the PDFs, installs Ollama,
 | `python evals/eval_correctness.py`               | Does each saved answer state the fact the book gives; every fact is first confirmed to be in its key passage | parsed units  |
 | `python evals/eval_paraphrases.py`               | The 30 new phrasings through search, the LLM and the checker                                                 | index, Ollama |
 | `python evals/eval_look_further.py`              | "Look further" on the 2 missed phrasings and the 10 questions the books do not answer                        | index, Ollama |
-| `python evals/eval_follow_ups.py`                | 18 follow-ups and new topics through the whole system                                                        | index, Ollama |
+| `python evals/eval_follow_ups.py`                | 19 follow-ups and new topics through the whole system                                                        | index, Ollama |
 | `python evals/eval_page_finder.py`               | Page lists against a separate plain reading of every piece                                                   | index, Ollama |
 | `python evals/eval_checker.py`                   | The checker over every saved answer                                                                          | index         |
 | `python evals/answer_report.py`                  | Compares saved answer runs                                                                                   | index         |
@@ -359,10 +359,13 @@ Every tunable value is in [config.json](config.json), with a note explaining it.
 - **The checker proves a number is in the cited passage, not that it is the right number.** A value from the neighbouring row of the same table passes. The marked row next to the answer is the defence.
 - **Only numbers are checked**, not words or units. Some tables, such as the hollow section table, print no units at all: the model adds them, and the page says so. Small numbers like 2 or 5 prove little, since they appear almost everywhere.
 - **OCR is imperfect.** Small spelling slips occur, formulas inside a sentence come out as plain text, and 3 tables lost their row structure (part 1 pages 244 and 902, part 2 page 135). The page image is always shown next to the answer.
+- **Drawings are not read.** The brief asks to skip them, so only their captions are searchable. When the answer is printed inside a drawing (Figure 4.6 shows weep holes at 1 m centres behind an abutment), the system says "No answer found" and lists the figure among the closest passages, so the engineer can read it on the page.
+- **"No answer found" can hide a partial answer.** The model replies "NOT FOUND" when no passage fully answers the question, even if one of them says something useful about it. The closest passages are listed for this reason.
 - **Some table labels name the wrong clause.** Untitled tables take the last clause seen before them. When a table's text starts with its own appendix number (13 passages, such as the hollow section table, Appendix 19.13), that number is used; other untitled tables can still show the clause before them. The page is always correct.
 - **251 of 625 tables have no title**, and 161 pieces have a printed page number estimated from the neighbouring pages.
 - **139 table rows may mix two printed rows.** On crooked scans, OCR sometimes takes cells of one row from two printed lines. These rows (in 54 tables, a few of them false alarms) are found by comparing cell positions. An answer resting on one is not certified, and the table view and CSV carry a warning. Smaller mixes can go unnoticed.
 - **Only simple, written out calculations.** "How much would 12 metres weigh?" works, because the answer shows 12 × 8.22 = 98.64 and code repeats it. The check proves the arithmetic, not that it was the right calculation to do. Structural design is not attempted.
+- **Comparisons need both sides in the passages.** "How do hot rolled and cold rolled sheets differ?" is answered. "What is the difference between square and rectangular hollow sections?" gets "No answer found", because the books describe them together and never state the difference.
 - **Page lists find words.** A page about the topic that uses none of the words searched for is not in the count. The words can be edited, and a few passages close in meaning are offered separately.
 - **One question at a time.** A second visitor waits for the first answer to finish or be stopped.
 - **Unusual wording can miss.** A synonym the book does not use, or an abbreviation, can push the right passage out of the top 5 or keep the model from using it (2 of 30 new phrasings; "Look further" recovers one).

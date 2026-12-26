@@ -1,9 +1,10 @@
 # Follow-up questions
 
-Understood: **18 of 18**. Right answer: **18 of 18**.
+Understood: **19 of 19**. Right answer: **19 of 19**.
 
 | Typed | Understood as | Understood | Right answer | Answer |
 |---|---|---|---|---|
+| Is that the only place where the term is mentioed | Is that the only place where the term hollow steel is mentioned? | yes | yes | 31 pages mention hollow steel. |
 | and for 4.0 mm? | What is the weight per metre of a 72 x 72 x 4.0 mm square hollow steel section? | yes | yes | The weight per metre of a 72 x 72 x 4.0 mm square hollow steel section is 8.22 kg/m [1]. |
 | what about 91.5 x 91.5 x 4.5? | What is the weight per metre of a 91.5 x 91.5 x 4.5 mm square hollow steel section? | yes | yes | The weight per metre of a 91.5 x 91.5 x 4.5 mm square hollow steel section is 11.88 kg/m [1]. |
 | What is its moment of inertia? | What is the moment of inertia of a 72 x 72 x 4.8 mm square hollow steel section? | yes | yes | The moment of inertia of a 72.0 × 72.0 × 4.8 mm square hollow steel section is 90.31 cm⁴ [1]. |

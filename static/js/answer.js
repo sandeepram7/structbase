@@ -3,7 +3,7 @@
 // Every follow-up is first written out as a full question ("and for 4.0 mm?" -> "What is the weight...")
 // and then answered from the books like any other. The full question is always shown.
 
-import { byId, callServer, copyText, isWide, make, makeButton, makeLink, makePart, passageTitle, plural } from "./common.js";
+import { byId, callServer, copyText, isWide, linkLabel, make, makeButton, makeLink, makePart, passageTitle, plural } from "./common.js";
 
 import { closePage, drawPage, isPageOpen, makeRowStrip, rowMarks, viewerFor } from "./scan.js";
 import { rememberChat, setOpenChat, setWaitingChat } from "./sidebar.js";
@@ -455,7 +455,7 @@ async function answerInto(turn, typed, { after, fullQuestion, lookFurther = fals
     if (turnInView === turn) openPassage(search.sources[0], { note: "Best match, answer still being written", byItself: true });
     showWorking(turn, ...search.sources.map(passage => `Reading ${passage.label}`));
 
-    const result = await askServer("/api/answer", { q: question, look_further: lookFurther, typed, after });
+    const result = await askServer("/api/answer", { q: question, look_further: lookFurther, typed, after, link_label: linkLabel });
     if (isStale()) return;
     fillTurn(turn, result);
     const answered = turns.filter(other => other.result).map(other => other.result);

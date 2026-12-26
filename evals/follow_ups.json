@@ -1,6 +1,21 @@
 {
  "_about": "Follow-up test. 'needs' must all appear in the full question; 'same': true means a new topic that must come back unchanged; 'answer' lists what the final answer must contain, read from the book by eye or taken from questions.json.",
  "conversations": [
+    {
+      "question": "where is the term hollow steel mentioned",
+      "answer": "31 pages mention hollow steel.",
+      "follow_ups": [
+        {
+          "message": "Is that the only place where the term is mentioed",
+          "needs": [
+            "hollow steel"
+          ],
+          "answer": [
+            "31 pages"
+          ]
+        }
+      ]
+    },
   {
    "question": "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?",
    "answer": "9.66 kg/m [1].",

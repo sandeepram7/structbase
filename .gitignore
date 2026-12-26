@@ -20,6 +20,8 @@ RAG+LLM pipeline.docx
 # Local notes
 BUILD_GUIDE.md
 THINKING_GUIDE.md
+TESTER_QUESTIONS.md
+read_log.py
 
 # Console output of local runs
 *.log

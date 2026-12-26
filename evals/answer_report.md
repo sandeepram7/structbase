@@ -4,7 +4,7 @@ Each model answered from the same top 5 passages. strict = cited the exact passa
 
 | Model | Device | Questions | Cites right (strict) | Cites right (fair) | Wrongly said not found | Refused out-of-book | Median time | Slowest | Median answer length (tokens) |
 |---|---|---|---|---|---|---|---|---|---|
-| qwen3:4b-instruct | gpu | 45 | 42/45 | 45/45 | 0/45 | 10/10 | 4.9s | 36.9s | 53 |
+| qwen3:4b-instruct | gpu | 45 | 42/45 | 45/45 | 0/45 | 10/10 | 5.3s | 24.0s | 53 |
 
 ## Real misses (GPU runs, fair scoring)
 

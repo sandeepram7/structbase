@@ -61,6 +61,7 @@ class Question(BaseModel):
     # For a follow-up: q is the full question from /api/understand. Both are kept in the audit record
     typed: str | None = Field(None, max_length=CONFIG["question_max_chars"])
     after: str | None = Field(None, max_length=32)  # the record id of the answer it follows
+    link_label: str | None = Field(None, pattern=r"^[a-z0-9-]{1,20}$")  # "friend" when opened as /?from=friend
 
 
 class FollowUp(BaseModel):
@@ -241,7 +242,7 @@ def write_answer(question: Question) -> AnswerResponse:
         result = pipeline.answer(question.q, question.look_further, find_known_topics(question.after))
     except OSError as error:  # Ollama is down or timed out
         raise HTTPException(503, f"The language model is not reachable: {error}") from error
-    result |= {"typed": question.typed or question.q, "after": question.after}
+    result |= {"typed": question.typed or question.q, "after": question.after, "link_label": question.link_label}
     record_id = audit_log.record(result)
     logger.info("answered in %.1f s, %s, record %s", result["timing"]["total_s"], result["status"], record_id)
     return make_response(result, record_id)

@@ -23,11 +23,24 @@ REQUESTS = {
     "all pages on aluminium": [r"\balumini?um\b"],
     "list the clauses on termite control": [r"termite control"],
     "pages about both bamboo and termites": [r"\bbamboos?\b", r"\btermites?\b"],
+    # Asked by a visitor of the site, then the same need in other words
+    "where is the term hollow steel mentioned": [r"hollow steel"],
+    'Is "hollow steel" mentioned anywhere else?': [r"hollow steel"],
+    "Is that the only place where stainless steel is mentioned?": [r"stainless steel"],
+    "where do the books talk about termite control": [r"termite control"],
+    "does bamboo come up anywhere in the books": [r"\bbamboos?\b"],
+    "what are all the places that discuss geotextiles": [r"\bgeotextiles?\b"],
 }
 NOT_LISTS = [
     "What do clauses 5.2 and 5.3 say about curing?",
     "How many clauses does IS 456 have on durability?",
     "In which places should expansion joints be provided?",
+    "Where should weep holes be provided?",
+    "where is the square hollow used",
+    "Where do cracks appear in a masonry wall?",
+    "What is the minimum cover mentioned for slabs?",
+    "What does the book mention about curing of concrete?",
+    "Can geotextiles be used anywhere other than embankments?",
 ]
 
 

@@ -12,8 +12,14 @@ import re
 from answer_writer import AnswerWriter
 from search import SearchIndex
 
-# Only questions with one of these words are looked at, so ordinary questions cost no extra time
-ASKS_FOR_PLACES = re.compile(r"\b(pages|page numbers|clauses|passages|chapters)\b", re.IGNORECASE)
+# Only questions with one of these are looked at, so ordinary questions cost no extra time. The LLM then decides.
+ASKS_FOR_PLACES = re.compile(
+    r"\b(pages|page numbers|clauses|passages|chapters)\b"
+    # "Where is X mentioned?", "Is that the only place it is discussed?", but not "What do the books mention about X?"
+    r"|^(?=.*\b(where|anywhere|everywhere|elsewhere|places?)\b)"
+    r".*\b(mention(s|ed)?|talk(s|ed)? about|discuss(es|ed)?|occurs?|appears?|comes? up)\b",
+    re.IGNORECASE | re.DOTALL,
+)
 NEAR_WORDS = 6  # "hollow steel section" also matches "hollow sections of steel"
 OTHER_WORDS_LISTED = 5
 # The books mix British and American spelling: "aluminum" is far more common in them than "aluminium"
@@ -23,7 +29,7 @@ SPELLINGS = [
 ]  # fmt: skip
 NEAR_PAGES = 3  # when no page has both topics, pages this close to each other are offered
 
-PROMPT = """You help search civil engineering books. Decide if the engineer asks for a LIST of the pages or clauses that mention one or more topics.
+PROMPT = """You help search civil engineering books. Decide if the engineer asks for a LIST of the pages or clauses that mention one or more topics. Asking where, or where else, the books mention a topic is asking for that list.
 If yes, reply with JSON only:
 {"topics": [{"name": "...", "also": ["..."]}], "together": true}
 - name: the topic in the engineer's words, without words like pages or about.
@@ -40,7 +46,17 @@ EXAMPLES = [
         "Give me the pages about both teak wood and plywood.",
         '{"topics": [{"name": "teak wood", "also": ["teak"]}, {"name": "plywood", "also": []}], "together": true}',
     ),
+    (
+        "Where is the word bitumen mentioned?",
+        '{"topics": [{"name": "bitumen", "also": []}], "together": false}',
+    ),
+    (
+        "Is plywood discussed anywhere else?",
+        '{"topics": [{"name": "plywood", "also": []}], "together": false}',
+    ),
     ("How many pages can a site diary have?", "NO"),
+    ("Where is bitumen applied on a flat roof?", "NO"),
+    ("Where does efflorescence appear on brick walls?", "NO"),
     ("What do clauses 5.2 and 5.3 say about curing?", "NO"),
 ]
 

@@ -30,6 +30,7 @@ class AuditLog:
             "question": result["question"],
             "typed": result["typed"],
             "after": result["after"],
+            "link_label": result["link_label"],
             "page_request": result["page_request"],
             "answer_shown": result["answer"],
             "checker_status": result["status"],

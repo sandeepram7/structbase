@@ -2,6 +2,12 @@
 
 export const byId = id => document.getElementById(id);
 
+// Links given to testers end in ?from=friend, so their questions can be told apart in the audit log.
+// It is remembered for the next visit, and links copied from the page do not carry it.
+const fromLink = new URLSearchParams(location.search).get("from")?.toLowerCase();
+if (/^[a-z0-9-]{1,20}$/.test(fromLink || "")) localStorage.setItem("linkLabel", fromLink);
+export const linkLabel = localStorage.getItem("linkLabel");
+
 export function make(tag, className, ...children) {
   const element = document.createElement(tag);
   if (className) element.className = className;
