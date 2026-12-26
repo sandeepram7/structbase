@@ -139,6 +139,7 @@ function makeActions(result, outcome) {
     const button = makeButton(text, () => copyText(getText(), button), "quiet");
     actions.append(button);
   };
+  if (result.status !== "pages") actions.append(makeEveryPage(result));
   if (result.status === "pages" || (result.cited.length && result.status !== "unverified")) add("Copy", () => answerAsText(result));
   const before = turns.findIndex(turn => turn.result === result);
   if (before > 0) add("Copy all answers", () => turns.filter(turn => turn.result).map(turn => answerAsText(turn.result)).join("\n\n"));
@@ -176,6 +177,26 @@ function makeFeedback(result) {
     input.focus();
   });
   return box;
+}
+
+// An answer is written from a few passages. This lists every page on its topic, also when a request for a list
+// was taken for an ordinary question
+function makeEveryPage(result) {
+  const button = makeButton("Find all pages", async () => {
+    if (running) return;
+    button.disabled = true;
+    button.textContent = "Finding all pages";
+    try {
+      const { question } = await callServer("/api/every-page", { q: result.question });
+      if (!running && button.isConnected) ask(question, { isComplete: true });
+      button.textContent = "Find all pages";
+    } catch {
+      button.textContent = "Could not find them, try again";
+    }
+    button.disabled = false;
+  }, "quiet");
+  button.title = "List every page in the books on this topic";
+  return button;
 }
 
 function makePassageList(title, result) {
@@ -273,13 +294,16 @@ function makePages({ result }) {
 // ---------- The four kinds of answer ----------
 
 function makeNotFound({ result }) {
-  const read = plural(result.sources.length, "passage");
+  const read = plural(result.sources.length, "passage"), suggested = result.did_you_mean;
   return [
-    make("p", "sentence large", result.looked_further ? "Still no answer found" : "No answer found"),
-    make("p", "muted", result.looked_further
-      ? `The next ${read} do not answer this either. The books may not cover it, or may use other words for it.`
+    make("p", "sentence large", result.off_topic ? "The books do not seem to cover this" : result.looked_further ? "Still no answer found" : "No answer found"),
+    make("p", "muted", result.off_topic
+      ? "No passage is close to this question, so none was read. You can have the closest ones read anyway, which takes longer."
+      : result.looked_further
+      ? `These ${read} do not answer it either. The books may not cover it, or may use other words for it.`
       : `The ${read} that fit this question best do not answer it. You can have the passages ranked after them read too, which takes longer.`),
-    result.looked_further ? null : make("p", "", makeButton("Look further", () => lookFurther(result))),
+    suggested ? make("p", "", "Did you mean: ", makeButton(suggested, () => { if (!running) ask(suggested, { isComplete: true }); }, "link")) : null,
+    result.looked_further ? null : make("p", "", makeButton(result.off_topic ? "Read them anyway" : "Look further", () => lookFurther(result))),
     makePassageList("Closest passages", result),
   ];
 }
@@ -503,18 +527,19 @@ async function answerInto(turn, typed, { after, fullQuestion, lookFurther = fals
 }
 
 function showAskAgain(turn, title, reason) {
-  const again = makeButton("Ask again", () => { if (!running) ask(turn.typed, turn); });
+  const again = makeButton("Ask again", () => { if (!running) ask(turn.typed, { sameTurn: turn }); });
   turn.body.replaceChildren(...[make("p", "sentence large", title), reason && make("p", "muted", reason), make("p", "", again)].filter(Boolean));
 }
 
-function ask(typed, sameTurn) {
+// isComplete: the question needs nothing from the conversation
+function ask(typed, { sameTurn, isComplete } = {}) {
   const after = turns.findLast(turn => turn.result)?.result.record_id || null;
   const turn = sameTurn || addTurn(typed);
   if (!after) setWaitingChat(typed);
   if (!sameTurn) setQuestion("");
   if (isWide()) box.focus();
   showTurn(turn);
-  return answerInto(turn, typed, { after });
+  return answerInto(turn, typed, { after, fullQuestion: isComplete ? typed : undefined });
 }
 
 function lookFurther(result) {

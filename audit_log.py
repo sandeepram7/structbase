@@ -39,6 +39,7 @@ class AuditLog:
             "checker_flags": result["flags"],
             "numbers_checked": result["numbers"],
             "looked_further": result["looked_further"],
+            "off_topic": result["off_topic"],
             "citations_added_by_checker": result["moves"],
             "raw_llm_answer": result["raw_answer"],
             "first_attempt": result["first_attempt"],

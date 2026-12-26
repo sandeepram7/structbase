@@ -82,7 +82,7 @@ answer
 checked answer + proof on the scan + audit record              evidence.py, app.py, audit_log.py
 ```
 
-`pipeline.py` runs the question steps in order: search, write, check, and one retry if the check fails. A request for a list of pages goes to `page_finder.py` instead, where the model only reads the request and code finds the pages.
+`pipeline.py` runs the question steps in order: search, write, check, and one retry if the check fails. A request for a list of pages goes to `page_finder.py` instead, where the model only reads the request and code finds the pages. "Find all pages" under an answer lists every page on its topic.
 
 The steps are plain Python with no RAG framework such as LangChain. The flow is short and fixed, the web app needs only five packages, and every step can be read, tested and logged on its own.
 
@@ -97,6 +97,8 @@ The steps are plain Python with no RAG framework such as LangChain. The flow is 
 - using other words ("slipping" when the book says "sliding"): **meaning search** (embeddings)
 
 The three ranked lists are merged with reciprocal rank fusion, which combines ranks rather than scores, because the methods score on different scales. A named clause or table gets a head start so it is never pushed down. Each method also keeps its own first choice in the final 5 (the "seat rule"), so one confident method is never outvoted by two lukewarm ones.
+
+**Off-topic questions.** When even the closest passage is far from the question, the model does not read and the page says so at once, with a button to have the passages read anyway. When no answer is found and a word is misspelt, the page suggests the corrected question.
 
 **Writing the answer.** The LLM receives the 5 numbered passages and five rules: use only the passages, cite after every sentence, copy numbers exactly, reply "NOT FOUND" when the passages do not answer, and answer first then explain. Temperature is 0, so the same question gives the same answer.
 
@@ -297,6 +299,8 @@ This copies the committed files, the search index and the PDFs, installs Ollama,
 | `python tests/test_follow_up.py`                 | When a rewritten follow-up is used, and when the typed words are kept                                        | nothing       |
 | `python tests/test_page_finder.py`               | Reading the page request, combining topics, and dropping unsafe names                                        | nothing       |
 | `python tests/test_events.py`                    | Feedback is saved apart from the answers                                                                     | nothing       |
+| `python tests/test_reading_order.py` | A follow-up keeps the passages just read in their order |
+| `python tests/test_spelling.py` | Misspelt words get a suggestion; real words are left alone |
 | `python tests/test_table_positions.py`           | Row positions are in order and on the right page                                                             | parsed units, index |
 | `python tests/test_search.py`                    | Search finds 4 passages confirmed by eye on the real pages                                                   | index, Ollama |
 | `python evals/eval_retrieval.py`                 | The 45 question search test, 5 setups compared                                                               | index, Ollama |
@@ -323,6 +327,7 @@ Run each with `envs/app/Scripts/python`. The questions and answer keys are in [e
 | `answer_writer.py`                       | The prompt and the LLM call                                                |
 | `checker.py`                             | The number checker                                                         |
 | `follow_up.py`                           | Writes a follow-up out as a full question                                  |
+| `spelling.py` | Suggests a corrected question when no answer was found |
 | `page_finder.py`                         | Lists every page that mentions one topic, or several together              |
 | `evidence.py`                            | Finds the row or sentence that proves an answer                            |
 | `pipeline.py`                            | Runs search, writing and checking in order                                 |

@@ -5,9 +5,10 @@
 
 Both sides use the same OCR text, the same embedding model with the same question instruction, and the
 same questions. Three things are separated:
-  how the text is cut    LangChain's standard splitter (1,000 and 2,000 characters) or our clauses and tables
+  how the text is cut    LangChain's standard splitter (1,000 and 2,000 characters), the same with headings
+                         kept, or our clauses and tables
   where vectors live     Chroma, a vector database, or one numpy array
-  how results are mixed  vectors alone, LangChain's hybrid search, or our search
+  how results are mixed  vectors alone, LangChain's hybrid search, a reranker on top, or our search
 
 The standard side gets some help its tutorials do not give: table padding is squeezed out so that more
 real text fits in a chunk, and its keyword search ignores capitals and punctuation, as ours does."""
@@ -22,11 +23,13 @@ from pathlib import Path
 import chromadb
 import numpy as np
 from langchain_chroma import Chroma
-from langchain_classic.retrievers import EnsembleRetriever
+from langchain_classic.retrievers import ContextualCompressionRetriever, EnsembleRetriever
+from langchain_community.document_compressors import FlashrankRerank
 from langchain_community.retrievers import BM25Retriever
 from langchain_core.documents import Document
+from flashrank import Ranker
 from langchain_ollama import OllamaEmbeddings
-from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(PROJECT_DIR), str(PROJECT_DIR / "evals")]
@@ -34,10 +37,11 @@ from eval_retrieval import is_correct  # noqa: E402
 from search import CONFIG, SearchIndex, make_search_text  # noqa: E402
 
 WORK_DIR = PROJECT_DIR / "cache/langchain"
-CHUNK_SIZES = (1000, 2000)
 OVERLAP = 200
 CANDIDATES = CONFIG["candidates_per_search_method"]
 BATCH = 64
+RERANKED = 30  # results the reranker reads for each question
+RERANKER = "ms-marco-MiniLM-L-12-v2"
 
 
 class QuestionEmbeddings(OllamaEmbeddings):
@@ -61,6 +65,32 @@ def split_pages(size: int) -> list[Document]:
     return RecursiveCharacterTextSplitter(chunk_size=size, chunk_overlap=OVERLAP).split_documents(read_pages())
 
 
+def split_with_headings() -> list[Document]:
+    """1,000 character chunks that each start with the heading they sit under and the first line of their
+    page, so a table row keeps its title. A heading stays in force on the next pages until a new one comes."""
+    splitter = MarkdownHeaderTextSplitter([("#", "heading"), ("##", "heading")], strip_headers=False)
+    chunks, book, heading = [], None, ""
+    for page in read_pages():
+        if page.metadata["book"] != book:
+            book, heading = page.metadata["book"], ""
+        first_line = page.page_content.strip().split("\n")[0][:200]
+        sections = splitter.split_text(page.page_content)
+        for section in sections:
+            heading = section.metadata.get("heading", heading)
+            section.metadata = {**page.metadata, "context": "\n".join(dict.fromkeys([heading, first_line]))}
+        chunks += RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=OVERLAP).split_documents(sections)
+    for chunk in chunks:
+        chunk.page_content = f"{chunk.metadata.pop('context')}\n{chunk.page_content}"
+    return chunks
+
+
+CUTS = {
+    "1,000 character chunks": ("chunks_1000", lambda: split_pages(1000)),
+    "2,000 character chunks": ("chunks_2000", lambda: split_pages(2000)),
+    "1,000 character chunks with headings": ("chunks_headed", split_with_headings),
+}
+
+
 def open_store(name: str) -> Chroma:
     return Chroma(
         client=chromadb.PersistentClient(str(WORK_DIR / "chroma")),
@@ -71,13 +101,13 @@ def open_store(name: str) -> Chroma:
 
 
 def build() -> None:
-    for size in CHUNK_SIZES:
-        store, chunks, started = open_store(f"chunks_{size}"), split_pages(size), time.time()
+    for cut, (name, split) in CUTS.items():
+        store, chunks, started = open_store(name), split(), time.time()
         for start in range(store._collection.count(), len(chunks), BATCH):  # carries on after a stop
             store.add_documents(chunks[start : start + BATCH], ids=[str(i) for i in range(start, min(start + BATCH, len(chunks)))])
             if start % (BATCH * 20) == 0:
-                print(f"{size}: {start} of {len(chunks)}, {time.time() - started:.0f} s", flush=True)
-        print(f"{size}: {store._collection.count()} chunks stored", flush=True)
+                print(f"{cut}: {start} of {len(chunks)}, {time.time() - started:.0f} s", flush=True)
+        print(f"{cut}: {store._collection.count()} chunks stored", flush=True)
 
     # Our own pieces, with the vectors search.py already made: only the place they are kept changes
     index, collection = SearchIndex(), open_store("our_pieces")._collection
@@ -119,14 +149,31 @@ def words(text: str) -> list[str]:
 def make_setups(index: SearchIndex) -> dict:
     """Name -> a function giving the ten best results for a question."""
     setups = {}
-    for size in CHUNK_SIZES:
-        vectors = open_store(f"chunks_{size}").as_retriever(search_kwargs={"k": CANDIDATES})
-        keyword = BM25Retriever.from_documents(split_pages(size), preprocess_func=words, k=CANDIDATES)
+    for cut, (name, split) in CUTS.items():
+        vectors = open_store(name).as_retriever(search_kwargs={"k": CANDIDATES})
+        keyword = BM25Retriever.from_documents(split(), preprocess_func=words, k=CANDIDATES)
         hybrid = EnsembleRetriever(retrievers=[keyword, vectors], weights=[0.5, 0.5])
-        for name, retriever in (("Chroma", vectors), ("Chroma + BM25", hybrid)):
-            setups[f"LangChain, {size:,} character chunks, {name}"] = lambda question, retriever=retriever: [
+        retrievers = {"Chroma": vectors, "Chroma + BM25": hybrid}
+        if name == "chunks_headed":
+            ranker = Ranker(model_name=RERANKER, cache_dir=str(WORK_DIR), max_length=512)
+            retrievers["Chroma + BM25 + reranker"] = ContextualCompressionRetriever(
+                base_compressor=FlashrankRerank(client=ranker, top_n=10),
+                base_retriever=hybrid | (lambda documents: documents[:RERANKED]),
+            )
+        for mix, retriever in retrievers.items():
+            setups[f"LangChain, {cut}, {mix}"] = lambda question, retriever=retriever: [
                 as_result(document) for document in retriever.invoke(question)[:10]
             ]
+    # Small chunks are found, but the LLM would read the whole page each one is on
+    page_texts = {(page.metadata["book"], page.metadata["page"]): page for page in read_pages()}
+    small = open_store("chunks_1000")
+    setups["LangChain, finds 1,000 character chunks, reads whole pages"] = lambda question: [
+        as_result(page_texts[place])
+        for place in dict.fromkeys(
+            (document.metadata["book"], document.metadata["page"])
+            for document in small.similarity_search(question, k=CANDIDATES)
+        )
+    ][:10]
     ours_in_chroma = open_store("our_pieces")
     setups["Our pieces, in Chroma"] = lambda question: [
         index.get_unit(document.metadata["unit"]) for document in ours_in_chroma.similarity_search(question, k=10)
@@ -187,10 +234,10 @@ def test() -> None:
             misses += [f"**{name}, {set_name}**", "", *(f"- {question}" for question in missed or ["none"]), ""]
 
     report += ["", "## Can the chunks answer at all?", ""]
-    for size in CHUNK_SIZES:
-        chunks = [as_result(chunk) for chunk in split_pages(size)]
+    for cut, (_, split) in CUTS.items():
+        chunks = [as_result(chunk) for chunk in split()]
         broken = [q for q, key in sets["45 test questions"] if not any(is_correct(chunk, key) for chunk in chunks)]
-        report.append(f"- {size:,} characters: {len(chunks):,} chunks. Key phrase cut apart or missing: {broken or 'none'}")
+        report.append(f"- {cut}: {len(chunks):,} chunks. Key phrase cut apart or missing: {broken or 'none'}")
     numpy_ms, chroma_ms, overlap = compare_speed(index)
     report += [
         "",

@@ -4,7 +4,7 @@
 
 Two calls on purpose: /api/search returns in about a second, so the engineer reads the passages
 while the model is still writing on a CPU. Search is deterministic, so /api/answer finds the same
-5 passages and its [n] match the cards already on screen.
+5 passages. In a follow-up it may read them in another order (see keep_reading_order).
 
 Endpoints only: the work is done by AnswerPipeline and PageRenderer."""
 
@@ -27,9 +27,10 @@ from config_loader import PROJECT_DIR, load_config
 from evidence import find_evidence, find_headline, find_proof_number, load_table_positions
 from follow_up import complete_question
 from ollama_client import StoppedError, StopSignal, stop_signal
-from page_finder import find_pages
+from page_finder import find_pages, name_topic
 from page_renderer import PageRenderer
 from pipeline import AnswerPipeline
+from spelling import SpellingSuggester
 
 CONFIG = load_config()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
@@ -38,12 +39,14 @@ logger = logging.getLogger(__name__)
 # What an answer response copies as it is from a pipeline result
 RESULT_FIELDS = (
     "question", "typed", "after", "answer", "status", "flags", "moves", "numbers", "cited", "timing", "looked_further",
+    "off_topic",
 )  # fmt: skip
 
 LINK_LABEL = r"^[a-z0-9-]{1,20}$"  # "friend" when the page was opened as /?from=friend
 LONGEST_CONVERSATION = 30  # answers opened by one link
 
 pipeline = AnswerPipeline()
+spelling = SpellingSuggester([f"{unit['title']} {unit['text']}" for unit in pipeline.index.all_units()])
 table_positions = load_table_positions()
 renderer = PageRenderer(
     pdf_paths={
@@ -158,6 +161,8 @@ class AnswerResponse(BaseModel):
     cited: list[int]
     timing: dict
     looked_further: bool
+    off_topic: bool  # nothing in the books is close, so the model did not read
+    did_you_mean: str | None  # the question with its spelling corrected, when no answer was found
     sources: list[Passage]
     record_id: str
 
@@ -182,9 +187,16 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
         evidence=evidence,
         standards=standards,
         related=[Passage.from_unit(unit) for unit in related],
+        did_you_mean=suggest_question(result["question"]) if result["status"] == "not_found" else None,
         sources=[Passage.from_unit(unit) for unit in result["sources"]],
         record_id=record_id,
     )
+
+
+def suggest_question(question: str) -> str | None:
+    """The question with its misspelt words corrected, if that changes it to something the books cover."""
+    suggestion = spelling.suggest(question)
+    return suggestion if suggestion != question and not pipeline.index.is_off_topic(suggestion) else None
 
 
 @app.post("/api/pages")
@@ -218,6 +230,16 @@ def understand(follow_up: FollowUp) -> CompleteQuestion:
     return CompleteQuestion(question=question)
 
 
+@app.post("/api/every-page")
+def every_page(question: Question) -> CompleteQuestion:
+    """The question that lists every page on the same topic, for an answer written from only 5 passages."""
+    try:
+        topic = name_topic(pipeline.writer, question.q)
+    except OSError as error:
+        raise HTTPException(503, f"The language model is not reachable: {error}") from error
+    return CompleteQuestion(question=f"Which pages mention {topic}?")
+
+
 def is_usable(record: dict) -> bool:
     return record["checker_status"] in ("verified", "corrected", "pages")
 
@@ -248,13 +270,20 @@ async def answer(question: Question, request: Request):
 
 def write_answer(question: Question) -> AnswerResponse:
     try:
-        result = pipeline.answer(question.q, question.look_further, find_known_topics(question.after))
+        result = pipeline.answer(
+            question.q, question.look_further, find_known_topics(question.after), find_just_read(question.after)
+        )
     except OSError as error:  # Ollama is down or timed out
         raise HTTPException(503, f"The language model is not reachable: {error}") from error
     result |= {"typed": question.typed or question.q, "after": question.after, "link_label": question.link_label}
     record_id = audit_log.record(result)
     logger.info("answered in %.1f s, %s, record %s", result["timing"]["total_s"], result["status"], record_id)
     return make_response(result, record_id)
+
+
+def find_just_read(record_id: str | None) -> list[str]:
+    record = audit_log.find(record_id) if record_id else None
+    return [passage["id"] for passage in record["passages"]] if record else []
 
 
 def find_known_topics(record_id: str | None) -> list[dict]:
@@ -291,6 +320,7 @@ def rebuild_answer(entry: dict) -> AnswerResponse:
         "moves": entry["citations_added_by_checker"],
         "numbers": entry.get("numbers_checked", []),  # not in records from before this field existed
         "looked_further": entry.get("looked_further", False),
+        "off_topic": entry.get("off_topic", False),
         "cited": entry["cited"],
         "timing": entry["timing"],
         "sources": sources,

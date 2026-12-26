@@ -2,8 +2,11 @@
 
   python evals/eval_page_finder.py      (about a minute on a graphics card)
 
-The list is compared with a separate plain reading of every piece (no search index): each page whose text
-has the topic's words must be listed."""
+1. The list is compared with a separate plain reading of every piece (no search index): each page whose text
+   has the topic's words must be listed.
+2. Wordings written without looking at the word filter (evals/routing.json). It is known to miss many lists.
+   What matters is that no ordinary question is taken for one.
+3. "Find all pages": does the list for a question's topic hold the page with its answer?"""
 
 import json
 import re
@@ -12,7 +15,7 @@ from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_DIR))
-from page_finder import check_names, describe, find_pages, understand_request  # noqa: E402
+from page_finder import check_names, describe, find_pages, name_topic, understand_request  # noqa: E402
 from pipeline import AnswerPipeline  # noqa: E402
 
 # request -> a pattern per topic that every listed page must be found by
@@ -53,10 +56,41 @@ NOT_LISTS = [
 ]
 
 
+def read_json(name: str) -> dict:
+    return json.loads((PROJECT_DIR / "evals" / name).read_text(encoding="utf-8"))
+
+
+def check_routing(pipeline: AnswerPipeline) -> None:
+    for group, wordings in read_json("routing.json").items():
+        if group == "_about":
+            continue
+        wrong = [q for q in wordings if (understand_request(pipeline.writer, q) is not None) != (group == "lists")]
+        print(f"new wordings, {group}: {len(wordings) - len(wrong)} of {len(wordings)} right. Wrong: {wrong}")
+
+
+def check_every_page(pipeline: AnswerPipeline) -> None:
+    tests = [test for test in read_json("questions.json")["questions"] if test["pages"]]
+    missed = []
+    for test in tests:
+        request = understand_request(pipeline.writer, f"Which pages mention {name_topic(pipeline.writer, test['q'])}?")
+        topics = [check_names(pipeline.index, topic) for topic in request["topics"]] if request else []
+        found = find_pages(pipeline.index, {"topics": topics, "together": False})["pages"] if topics else []
+        units = [unit for page in found for unit in page["units"]]
+        if not any(unit["book"] == test["book"] and set(unit["pdf_pages"]) & set(test["pages"]) for unit in units):
+            missed.append(f"{test['q']} -> {[topic['name'] for topic in topics]}, {len(found)} pages")
+    print(
+        f"see every page: {len(tests) - len(missed)} of {len(tests)} lists hold the answer's page. Not:",
+        *missed,
+        sep="\n  ",
+    )
+
+
 def main() -> None:
     with open(PROJECT_DIR / "parsed/units.jsonl", encoding="utf-8") as file:
         units = [json.loads(line) for line in file]
     pipeline = AnswerPipeline()
+    check_routing(pipeline)
+    check_every_page(pipeline)
     for question, patterns in REQUESTS.items():
         request = understand_request(pipeline.writer, question)
         if request is None:

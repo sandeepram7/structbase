@@ -24,6 +24,7 @@ def main() -> None:
         earlier = conversation.get("before", []) + [
             {"question": conversation["question"], "answer": conversation["answer"]}
         ]
+        just_read = [passage["id"] for passage in pipeline.find_passages(conversation["question"])]
         for test in conversation["follow_ups"]:
             full = complete_question(pipeline.writer, test["message"], earlier, max_chars)
             if test.get("same"):
@@ -32,7 +33,7 @@ def main() -> None:
                 is_understood = all(word.lower() in full.lower() for word in test["needs"]) and (
                     test.get("without", "\n") not in full.lower()
                 )
-            result = pipeline.answer(full)
+            result = pipeline.answer(full, just_read=just_read)
             is_right = result["status"] != "unverified" and all(
                 word.lower() in result["answer"].lower() for word in test["answer"]
             )

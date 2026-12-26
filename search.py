@@ -204,6 +204,13 @@ class SearchIndex:
         best_first = np.argsort(-similarities)[: CONFIG["candidates_per_search_method"]]
         return [int(unit_id) for unit_id in best_first]
 
+    def is_off_topic(self, question: str) -> bool:
+        """Nothing in the books is even close: "Who won the cricket match?". Reading would only cost time."""
+        if self.find_exact(question):
+            return False
+        vector = embed_normalised(self.client, [CONFIG["query_instruction"] + question])[0]
+        return bool((self.embeddings @ vector).max() < CONFIG["off_topic_below"])
+
     def search(
         self,
         question: str,

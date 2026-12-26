@@ -13,6 +13,8 @@ from answer_writer import AnswerWriter
 from search import SearchIndex
 
 # Only questions with one of these are looked at, so ordinary questions cost no extra time. The LLM then decides.
+# It misses many wordings on purpose: catching more made ordinary questions into lists (evals/routing.json).
+# "Find all pages" under every answer covers the ones it misses.
 ASKS_FOR_PLACES = re.compile(
     r"\b(pages?|clauses|passages|chapters|which (clause|passage|chapter|section)|mentions|references? to|occurrences)\b"
     # "Where is X mentioned?", "Is that the only place it is discussed?", but not "What do the books mention about X?"
@@ -61,14 +63,34 @@ EXAMPLES = [
 ]
 
 
+TOPIC_PROMPT = """Name the thing the engineer's question is about, as the index of a book would: 1 to 4 words, no sizes, numbers or actions. Use the engineer's own words, and keep those that say which kind it is. Reply with the name only."""  # noqa: E501
+TOPIC_EXAMPLES = [
+    ("What is the density of seasoned teak wood in kg per cubic metre?", "teak wood"),
+    ("How thick must a 230 x 110 mm clay tile be?", "clay tile"),
+    ("Which paint lasts longer on a steel bridge?", "paint"),
+    ("What is the depth of a 200 x 75 mm rolled steel channel?", "rolled steel channel"),
+    ("What are the steps for laying a marble floor?", "marble floor"),
+]
+
+
+def make_messages(prompt: str, examples: list[tuple[str, str]], question: str) -> list[dict]:
+    messages = [{"role": "system", "content": prompt}]
+    for example, reply in examples:
+        messages += [{"role": "user", "content": example}, {"role": "assistant", "content": reply}]
+    return [*messages, {"role": "user", "content": question}]
+
+
+def name_topic(writer: AnswerWriter, question: str) -> str:
+    """What a question is about, for "Find all pages": "hollow steel section"."""
+    text, _ = writer.write(make_messages(TOPIC_PROMPT, TOPIC_EXAMPLES, question))
+    return text.strip().strip('."').split("\n")[0][:80]
+
+
 def understand_request(writer: AnswerWriter, question: str) -> dict | None:
     """{"topics": [...], "together": bool} when a list of places is asked for, else None."""
     if not ASKS_FOR_PLACES.search(question):
         return None
-    messages = [{"role": "system", "content": PROMPT}]
-    for example, reply in EXAMPLES:
-        messages += [{"role": "user", "content": example}, {"role": "assistant", "content": reply}]
-    text, _ = writer.write([*messages, {"role": "user", "content": question}])
+    text, _ = writer.write(make_messages(PROMPT, EXAMPLES, question))
     return read_reply(text)
 
 

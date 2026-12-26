@@ -28,7 +28,8 @@ class AnswerPipeline:
         best = self.index.search(question)
         if not look_further:
             return best
-        already_read = {passage["id"] for passage in best}
+        # The best ones were not read either when the question looked off-topic
+        already_read = set() if self.index.is_off_topic(question) else {passage["id"] for passage in best}
         wanted = CONFIG["look_further_passages"]
         ranked = self.index.search(question, top_k=len(best) + wanted)
         passages = [passage for passage in ranked if passage["id"] not in already_read][:wanted]
@@ -36,8 +37,15 @@ class AnswerPipeline:
             passages.pop()  # the lowest ranked goes first
         return passages
 
-    def answer(self, question: str, look_further: bool = False, known_topics: list[dict] | None = None) -> dict:
-        """known_topics: topics already searched for in this conversation, so that they keep the same names."""
+    def answer(
+        self,
+        question: str,
+        look_further: bool = False,
+        known_topics: list[dict] | None = None,
+        just_read: list[str] | None = None,
+    ) -> dict:
+        """known_topics: topics already searched for in this conversation, so that they keep the same names.
+        just_read: the ids of the passages the answer before this one was written from, in their order."""
         started = time.time()
         page_request = None if look_further else understand_request(self.writer, question)
         if page_request:
@@ -46,7 +54,9 @@ class AnswerPipeline:
                 known.get(topic["name"].lower()) or check_names(self.index, topic) for topic in page_request["topics"]
             ]
             return self.list_pages(question, page_request, started)
-        passages = self.find_passages(question, look_further)
+        passages = keep_reading_order(self.find_passages(question, look_further), just_read or [])
+        if not look_further and self.index.is_off_topic(question):
+            return self.answer_without_llm(question, started, status="not_found", off_topic=True, sources=passages)
 
         messages = self.writer.first_messages(question, passages)
         answer_text, timing = self.writer.write(messages)
@@ -69,6 +79,7 @@ class AnswerPipeline:
             "moves": check["moves"],
             "numbers": check["numbers"],
             "looked_further": look_further,
+            "off_topic": False,
             "not_found": check["status"] == "not_found",
             "cited": check["cited"],
             "sources": passages,
@@ -80,23 +91,38 @@ class AnswerPipeline:
     def list_pages(self, question: str, page_request: dict, started: float) -> dict:
         """The answer to "which pages mention ...": counted over the whole books, not written by the LLM."""
         text = describe(find_pages(self.index, page_request))
-        return {
+        return self.answer_without_llm(question, started, status="pages", answer=text, page_request=page_request)
+
+    def answer_without_llm(self, question: str, started: float, **fields) -> dict:
+        result = {
             "question": question,
-            "page_request": page_request,
+            "page_request": None,
             "raw_answer": None,
-            "answer": text,
-            "status": "pages",
+            "answer": "",
             "flags": [],
             "moves": [],
             "numbers": [],
             "looked_further": False,
-            "not_found": False,
+            "off_topic": False,
+            "not_found": fields["status"] == "not_found",
             "cited": [],
             "sources": [],
             "model": self.writer.model,
             "first_attempt": None,
             "timing": {"total_s": round(time.time() - started, 1)},
         }
+        return result | fields
+
+
+def keep_reading_order(passages: list[dict], just_read: list[str]) -> list[dict]:
+    """The same passages, with those the LLM has just read first and in the order it read them.
+
+    Ollama reuses what it has read only up to the first difference. "And for 4.0 mm?" found the same 5
+    passages as the question before it with two of them swapped, and the server read for 75 seconds
+    instead of less than one. When the best passage is a new one, the question has moved on: nothing changes."""
+    if not passages or passages[0]["id"] not in just_read:
+        return passages
+    return sorted(passages, key=lambda p: just_read.index(p["id"]) if p["id"] in just_read else len(just_read))
 
 
 if __name__ == "__main__":

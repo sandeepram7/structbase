@@ -62,6 +62,7 @@ export async function openAudit(id) {
   }
   const when = new Date(record.time_utc).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+  const noModel = result.page_list || result.off_topic;  // nothing was written by the model
   const topics = result.page_list && makeTable(["Topic", "Words searched for", "Pages"],
     result.page_list.topics.map((topic, index) => [topic.name, topic.names.join(", "), String(result.page_list.counts[index])]));
 
@@ -69,13 +70,13 @@ export async function openAudit(id) {
     make("div", "answer-top", makeLink("Back to the answer", `#/answer/${id}`, "small"),
       make("p", "sentence large", result.question),
       result.typed !== result.question ? make("p", "muted", `Typed as a follow-up: "${result.typed}". The model wrote it out as the full question above.`) : null, make("p", "muted small", `Answered ${when}, record ${id}`)),
-    makePart("Result of the check", make("p", "", OUTCOMES[result.status])),
+    makePart("Result of the check", make("p", "", result.off_topic ? "No passage was close enough to the question, so the model was not asked." : OUTCOMES[result.status])),
     topics ? makePart("What was searched for", topics) : makePart("Every number in the answer", numbers),
-    topics ? null : makePart(result.looked_further ? "Passages read, ranked after the first 5" : "Passages read", passages),
-    topics ? null : makePart("The model's own words, before the check", ...raw),
+    topics ? null : makePart(result.off_topic ? "Closest passages, not read" : result.looked_further ? "Passages read, ranked after the first 5" : "Passages read", passages),
+    noModel ? null : makePart("The model's own words, before the check", ...raw),
     makePart("Models and time",
-      make("p", "", `${record.answer_model} ${topics ? "understood the request" : "wrote the answer"} and ${record.embedding_model} helped the search.`),
-      make("p", "", `${Math.round(record.timing.total_s)} seconds in total${topics ? "" : `, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written`}.`),
+      make("p", "", `${record.answer_model} ${topics ? "understood the request" : "writes the answers"} and ${record.embedding_model} helped the search.`),
+      make("p", "", `${Math.round(record.timing.total_s)} seconds in total${noModel ? "" : `, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written`}.`),
       make("p", "", makeLink("The same record as data (JSON)", `/api/record/${id}`)))));
   if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1], { byItself: true });
 }
