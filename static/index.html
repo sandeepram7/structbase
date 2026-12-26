@@ -25,16 +25,18 @@
 <main>
   <section id="askView">
     <div id="turns" aria-live="polite"></div>
-    <form id="askForm" class="search-box">
-      <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" autocomplete="off" required
-        placeholder="Ask about Parts 1, 2 and 3"></textarea>
-      <button class="primary" id="askButton">Ask</button>
-    </form>
-    <div id="conversationActions" class="actions" hidden>
-      <button type="button" id="newTopic">Start a new topic</button>
-      <button type="button" id="copyAll">Copy all answers</button>
-    </div>
     <div id="starters"></div>
+    <div id="composer">
+      <form id="askForm" class="search-box">
+        <textarea id="question" rows="1" aria-label="Your question" minlength="3" maxlength="500" autocomplete="off" required
+          placeholder="Ask about Parts 1, 2 and 3"></textarea>
+        <button class="primary" id="askButton">Ask</button>
+      </form>
+      <div id="conversationActions" class="actions" hidden>
+        <button type="button" id="newTopic">Start a new topic</button>
+        <button type="button" id="copyAll">Copy all answers</button>
+      </div>
+    </div>
   </section>
 
   <section id="tablesView" hidden>

@@ -307,7 +307,6 @@ function shortAnswer(result) {
 function addTurn(typed) {
   const turn = { result: null, short: make("span", "turn-short"), body: make("div") };
   turn.element = make("details", "sheet turn", make("summary", "", make("strong", "", typed), turn.short), turn.body);
-  turns.forEach(other => { other.element.open = false; });
   turn.element.open = true;
   turn.element.querySelector("summary").onclick = () => {
     if (!turn.element.open && turn.result) openResult(turn.result);  // about to open: show its page too
@@ -324,6 +323,8 @@ function makeUnderstood(typed, question) {
   return make("p", "understood", make("span", "muted", "Understood as: "), question, " ",
     makeButton("Change", () => { setQuestion(question); box.focus(); }, "link"));
 }
+
+const showTurn = turn => turn.element.scrollIntoView({ block: "start" });
 
 function openResult(result) {
   if (result.status === "pages") {
@@ -400,7 +401,10 @@ async function answerInto(turn, typed, { after, fullQuestion, lookFurther = fals
 
     const result = await callServer("/api/answer", { q: question, look_further: lookFurther, typed, after });
     if (isStale()) return;
+    const { top } = turn.element.getBoundingClientRect();
+    const isWatched = top >= 0 && top < window.innerHeight;  // not scrolled away to read something else
     fillTurn(turn, result);
+    if (isWatched) showTurn(turn);
     remember();
     setAddress("askTab", "askView", `#/answer/${result.record_id}`);
     if (turn.element.open) openResult(result);
@@ -417,7 +421,7 @@ function ask(typed) {
   const after = turns.findLast(turn => turn.result)?.result.record_id || null;
   const turn = addTurn(typed);
   setQuestion("");
-  turn.element.scrollIntoView({ block: "start" });
+  showTurn(turn);
   return answerInto(turn, typed, { after });
 }
 
@@ -447,7 +451,9 @@ export async function openConversation(id) {
   }
   const known = turns.find(turn => turn.result?.record_id === id);
   if (known) {
-    if (!byId("askButton").disabled && !known.element.open) known.element.querySelector("summary").click();
+    if (byId("askButton").disabled) return;
+    if (!known.element.open) known.element.querySelector("summary").click();
+    showTurn(known);
     return;
   }
   startNewTopic();
@@ -457,6 +463,7 @@ export async function openConversation(id) {
     if (thisRun !== currentRun) return;
     for (const result of results) fillTurn(addTurn(result.typed), result);
     openResult(results.at(-1));
+    showTurn(turns.at(-1));
     byId("askTab").href = `#/answer/${id}`;
   } catch (error) {
     if (thisRun === currentRun) byId("turns").replaceChildren(make("p", "sheet part", error.message));
