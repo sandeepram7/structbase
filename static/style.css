@@ -220,6 +220,8 @@ p.sheet { padding: 14px 20px; }
 .results li:first-child button { border-top: 0; }
 .results button:hover, .results button[aria-pressed="true"] { background: light-dark(#ebebe6, #424647); }
 .results strong { font-weight: 600; }
+.results button > span > * { display: block; }
+.results .columns { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .results button:focus-visible { outline-offset: -2px; }
 .filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .filter input { background: var(--ground); padding: 3px 10px; width: 190px; }

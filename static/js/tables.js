@@ -1,6 +1,6 @@
 // Find a table: look one up by a few words, filter its rows, see the row on the scan. No LLM involved.
 
-import { byId, callServer, copyText, make, makeButton, makeLink, passageTitle, plural, saveEvent, untitledTable } from "./common.js";
+import { byId, callServer, copyText, make, makeButton, makeLink, plural, saveEvent, untitledTable } from "./common.js";
 import { closePage, rowMarks, viewerFor } from "./scan.js";
 
 const openPassage = viewerFor("tablesView");
@@ -8,6 +8,14 @@ const openPassage = viewerFor("tablesView");
 const results = byId("tableResults");
 const tableBox = byId("table");
 let latest = 0;  // the newest request wins
+
+// 42 "tables" are pages of the books' own index. Other tables without a title are told apart by their columns.
+const isIndexPage = columns => columns.includes("TOPIC/SUBTOPIC");
+const nameOf = (title, columns) => title || (isIndexPage(columns) ? "Index page of the book" : untitledTable);
+function describeColumns({ title, columns }) {
+  const names = columns.filter(name => /[a-z]/i.test(name));  // 0, 1, 2: no headings were found
+  return title || isIndexPage(columns) || !names.length ? "" : `Columns: ${names.join(", ")}`;
+}
 
 export async function findTables(query) {
   const request = ++latest;
@@ -31,7 +39,8 @@ export async function findTables(query) {
       openTable(table.id);
     });
     button.append(
-      make("span", "", make("strong", "", table.title || untitledTable), make("br"), make("span", "muted small", table.label)),
+      make("span", "", make("strong", "", nameOf(table.title, table.columns)), make("span", "muted small", table.label),
+        make("span", "muted small columns", describeColumns(table))),
       make("span", "muted small", plural(table.row_count, "row")));
     button.setAttribute("aria-pressed", "false");
     return button;
@@ -45,12 +54,13 @@ export async function openTable(id) {
   const table = await callServer(`/api/tables/${encodeURIComponent(id)}`);
   if (request !== latest) return;
   const { source, columns, rows, mixed_rows: mixedRows, position } = table;
+  const name = nameOf(source.title, columns);
   let selected = null;
 
   const copy = makeButton("Copy row with source", () => {
     const cells = rows[selected].map((cell, i) => columns[i] ? `${columns[i]}: ${cell}` : cell).filter(Boolean);
     const warning = mixedRows.includes(selected) ? "\nCheck this row against the scan." : "";
-    copyText(`${cells.join("\n")}\n\nRailway civil engineering books, ${source.label}, ${passageTitle(source)}${warning}`, copy);
+    copyText(`${cells.join("\n")}\n\nRailway civil engineering books, ${source.label}, ${name}${warning}`, copy);
   });
   copy.disabled = true;
 
@@ -73,6 +83,8 @@ export async function openTable(id) {
   });
 
   const count = make("span", "muted small last", plural(rows.length, "row"));
+  const noRows = make("p", "part");
+  noRows.hidden = true;
   const filter = make("input");
   filter.id = "rowFilter";
   filter.type = "search";
@@ -84,6 +96,8 @@ export async function openTable(id) {
       line.hidden = !words.every(word => text.includes(word));
     });
     const shown = lines.filter(line => !line.hidden).length;
+    noRows.hidden = shown > 0;
+    noRows.textContent = `No row in this table has "${filter.value.trim()}"`;
     count.textContent = shown === rows.length ? plural(rows.length, "row") : `${shown} of ${plural(rows.length, "row")}`;
   };
   const filterLabel = make("label", "", "Show rows with");
@@ -94,9 +108,10 @@ export async function openTable(id) {
   const download = makeLink("Download table (CSV)", `/api/tables/${id}/csv`, "button");
   tableBox.replaceChildren(make("article", "sheet",
     make("div", "part",
-      make("strong", "", passageTitle(source)), make("div", "muted small", source.label),
+      make("strong", "", name), make("div", "muted small", source.label),
       make("div", "filter", filterLabel, filter)),
     make("div", "table-scroll", make("table", "", head, body)),
+    noRows,
     make("div", "part actions", copy, download, count)));
   openPassage(source, { note: "Table marked in yellow", byItself: true });
 }

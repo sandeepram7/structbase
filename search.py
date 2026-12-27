@@ -120,7 +120,8 @@ class SearchIndex:
 
     def find_tables(self, query: str) -> list[dict]:
         """Tables for a few typed words, best first. No LLM and no embedding: it answers at once.
-        First the table whose own number or clause was typed, then those with the words in their title."""
+        First the table whose own number or clause was typed, then those with the words in their title.
+        Pages of the books' own index come last."""
         words = re.findall(r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*", query)  # "3.7" stays whole: 3 and 7 apart are in most tables
         for joiner in (" AND ", " OR "):  # any word is enough only when no table has them all
             match = joiner.join(f'"{word}"' for word in words)
@@ -136,9 +137,10 @@ class SearchIndex:
                 break
         tables = [json.loads(row[0]) for row in rows or []]
 
-        def closeness(table: dict) -> tuple[bool, int]:
+        def closeness(table: dict) -> tuple[bool, bool, int]:
             is_named = any("." in word and word in (table.get("table_no"), table["clause"]) for word in words)
-            return is_named, sum(word.lower() in table["title"].lower() for word in words)
+            is_index_page = "TOPIC/SUBTOPIC" in table["columns"]
+            return is_named, not is_index_page, sum(word.lower() in table["title"].lower() for word in words)
 
         return sorted(tables, key=closeness, reverse=True)
 
