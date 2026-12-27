@@ -120,8 +120,8 @@ class SearchIndex:
 
     def find_tables(self, query: str) -> list[dict]:
         """Tables for a few typed words, best first. No LLM and no embedding: it answers at once.
-        Tables holding every word come first, then those with the words in their title."""
-        words = re.findall(r"[A-Za-z0-9]+", query)
+        First the table whose own number or clause was typed, then those with the words in their title."""
+        words = re.findall(r"[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*", query)  # "3.7" stays whole: 3 and 7 apart are in most tables
         for joiner in (" AND ", " OR "):  # any word is enough only when no table has them all
             match = joiner.join(f'"{word}"' for word in words)
             rows = (
@@ -135,8 +135,12 @@ class SearchIndex:
             if rows:
                 break
         tables = [json.loads(row[0]) for row in rows or []]
-        in_title = lambda table: sum(word.lower() in table["title"].lower() for word in words)  # noqa: E731
-        return sorted(tables, key=in_title, reverse=True)
+
+        def closeness(table: dict) -> tuple[bool, int]:
+            is_named = any("." in word and word in (table.get("table_no"), table["clause"]) for word in words)
+            return is_named, sum(word.lower() in table["title"].lower() for word in words)
+
+        return sorted(tables, key=closeness, reverse=True)
 
     def find_mentions(self, expression: str) -> list[tuple[dict, bool]]:
         """Every piece matching an FTS expression, and whether its own title matches too."""

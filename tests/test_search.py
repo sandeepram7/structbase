@@ -18,6 +18,16 @@ KNOWN_ANSWERS = [
     ("maximum U value for a roof in hot dry zone", "part1", "1.10"),
 ]
 
+# What is typed under Tables -> the number, clause or id of the table that must come first
+KNOWN_TABLES = [
+    ("Table 3.7", "3.7"),
+    ("1.4.4", "1.4.4"),
+    ("Table 5.14B", "part1-t01645"),
+    ("clause 13.4.2.5", "13.4.2.5"),
+    ("square hollow", "part1-t06533"),
+    ("bearing capacity", "3.7"),
+]
+
 
 def main() -> None:
     # clause numbers: named or with two dots count; sizes and values do not
@@ -25,6 +35,10 @@ def main() -> None:
     assert find_clause_numbers("weight of a 72 x 72 x 4.8 mm section") == find_clause_numbers("is 2.5 m enough") == []
 
     index = SearchIndex()
+    for typed, wanted in KNOWN_TABLES:
+        found = index.find_tables(typed)[0]
+        assert wanted in (found.get("table_no"), found["clause"], found["id"]), (typed, found["title"])
+
     failures = 0
     for question, book, wanted in KNOWN_ANSWERS:
         results = index.search(question)
