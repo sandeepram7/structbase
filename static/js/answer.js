@@ -44,6 +44,7 @@ function makeSentence(result, large) {
 // What the checker found, in words an engineer can act on. "Verified" is left to the engineer.
 function describeOutcome(result) {
   const added = result.numbers.filter(number => !number.in_question);
+  if (result.evidence?.other_row) return ["check", "May be from the wrong row"];
   if (result.evidence?.mixed) return ["check", "Read the value off the scan"];
   if (result.status === "corrected") return ["check", "Source corrected by the number check"];
   if (added.some(number => number.calculated)) return ["check", "Calculated from the source, arithmetic checked"];
@@ -61,11 +62,11 @@ function proofFor(result) {
 
 // The leader line starts at the turn's answer
 function openProof(turn, byItself = false) {
-  const { passage, placed } = proofFor(turn.result);
+  const { passage, evidence, placed } = proofFor(turn.result);
   // A whole table is no exact place to point at
   const answer = placed || passage.type !== "table" ? turn.body.querySelector(".headline, .sentence") : null;
   openPassage(passage, { placed, byItself, answer,
-    note: placed ? "Answer's row marked in yellow" : "Source marked in yellow" });
+    note: placed ? `${evidence.other_row ? "The row you asked about is" : "Answer's row"} marked in yellow` : "Source marked in yellow" });
 }
 
 function makeSources(turn) {
@@ -86,6 +87,8 @@ const CROOKED = "The scan of this table is crooked, and the text read from this 
 
 // What the engineer must confirm on the page, whether or not the page is open
 function makeWarning(evidence) {
+  const other = evidence?.other_row;
+  if (other) return make("p", "warning", `You asked about "${other.name}", but "${other.value}" is in a different row of this table. Check the row for "${other.name}" before using this answer.`);
   if (evidence?.mixed) return make("p", "warning", CROOKED);
   const unit = evidence?.unprinted_unit;
   return unit ? make("p", "warning", `This table does not print a unit. "${unit}" was added by the model, so confirm it.`) : null;

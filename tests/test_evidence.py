@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from evidence import find_answer_row, find_evidence, find_headline, find_proof_number, find_quote  # noqa: E402
+from evidence import find_answer_row, find_evidence, find_headline, find_other_row, find_proof_number, find_quote  # noqa: E402
 
 QUESTION = "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?"
 ANSWER = "The weight per metre of a 72 x 72 x 4.8 mm square hollow steel section is 9.66 kg/m [1]."
@@ -34,6 +34,18 @@ PAINTS = {**table, "rows": [["Cement paints (Snowcem)", "30", "1"], ["Exterior e
 assert find_answer_row("What does Snowcem cost?", "Snowcem costs Rs. 30 per liter [1].", PAINTS) == 0
 assert find_answer_row("What is the cheapest option?", "It costs Rs. 30 per liter [1].", PAINTS) is None  # no row is named
 assert find_answer_row("Snowcem or primer?", "Both cost Rs. 30 per liter [1].", PAINTS) is None  # two rows are named
+
+# A value from a row the question did not name is pointed out, and the named row is the one to look at
+HARDNESS = {**table, "rows": [["1", "Talc", "Vinyl tile"], ["2", "Gypsum", "Wood flooring"], ["3", "Calcite", "Laminate Flooring"]]}
+GYPSUM = "Which flooring is comparable to gypsum?"
+assert find_other_row(GYPSUM, "Vinyl tile is comparable to gypsum [1].", HARDNESS) == {"row": 1, "name": "Gypsum", "value": "Vinyl tile"}
+assert find_evidence(GYPSUM, "Vinyl tile is comparable to gypsum [1].", HARDNESS, {})["row"] == 1
+assert find_other_row(GYPSUM, "Wood flooring [1].", HARDNESS) is None
+assert find_other_row(GYPSUM, "Wood flooring; talc compares to vinyl tile [1].", HARDNESS) is None
+assert find_other_row("Which flooring is softest?", "Vinyl tile [1].", HARDNESS) is None  # no row is named
+assert find_other_row("What does primer cost?", "It costs Rs. 79 [1].", PAINTS)["value"] == "79"
+assert find_other_row("What does primer cost?", "It costs Rs. 30 [1].", PAINTS) is None
+assert find_other_row("What does primer cost?", "It costs Rs. 30 to 79 [1].", PAINTS) is None
 
 proof = find_evidence(QUESTION, ANSWER, table, {"t": {"mixed": [1]}})
 assert proof["value_column"] == 3 and proof["mixed"]  # a row the OCR mixed up is flagged

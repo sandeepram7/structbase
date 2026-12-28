@@ -40,6 +40,7 @@ Questions to try:
 | Calculated from the source    | The answer shows a calculation, such as 12 × 8.22 = 98.64. Its inputs are in the source or the question, and code worked it out again          |
 | Source corrected              | A number appears in a different passage than the one cited; that source is added                                                               |
 | Read the value off the scan   | The text of this table row may mix two printed rows (see Known limitations), so the value is not certified                                      |
+| May be from the wrong row     | The question names one row of a table, but the answer's value stands in another. The row asked about is marked, so it can be read there          |
 | No number to check here       | The answer contains no number of its own, so nothing was checked. Read the source                                                              |
 | Do not use this answer        | A number appears in none of the passages. The model gets one retry with the failing numbers named; if it still fails, the answer is hidden      |
 | No answer found               | The 5 best passages do not answer the question. "Look further" reads the 10 ranked after them                                                  |
@@ -364,7 +365,7 @@ Every tunable value is in [config.json](config.json), with a note explaining it.
 
 ## Known limitations
 
-- **The checker proves a number is in the cited passage, not that it is the right number.** A value from the neighbouring row of the same table passes. The marked row next to the answer is the defence.
+- **The checker proves a number is in the cited passage, not that it is the right number.** A value from the neighbouring row of the same table passes. A warning appears when the question names a row and the value stands only in another one, but it needs the row's name written as in the table. The marked row next to the answer is the other defence.
 - **Only numbers are checked**, not words or units. Some tables, such as the hollow section table, print no units at all: the model adds them, and the page says so. Small numbers like 2 or 5 prove little, since they appear almost everywhere.
 - **OCR is imperfect.** Small spelling slips occur, formulas inside a sentence come out as plain text, and 3 tables lost their row structure (part 1 pages 244 and 902, part 2 page 135). The page image is always shown next to the answer.
 - **Drawings are not read.** The brief asks to skip them, so only their captions are searchable. When the answer is printed inside a drawing (Figure 4.6 shows weep holes at 1 m centres behind an abutment), the system says "No answer found" and lists the figure among the closest passages, so the engineer can read it on the page.

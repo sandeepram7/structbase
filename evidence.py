@@ -105,6 +105,53 @@ def find_answer_row(question: str, answer: str, passage: dict) -> int | None:
     return scores.index(best)
 
 
+def plain_words(text: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def is_written_in(cell: str, text: str) -> bool:
+    """The whole cell, as words, is in the text. Cells without a word prove nothing."""
+    words = plain_words(cell)
+    return bool(re.search("[a-z]{3}", words)) and f" {words} " in f" {plain_words(text)} "
+
+
+def find_other_row(question: str, answer: str, passage: dict) -> dict | None:
+    """The question names one row ("gypsum"), but the answer's value stands only in another one ("Vinyl
+    tile", printed for talc). Used as a warning only: when the answer lists several values, or it is not
+    clear which row was asked about, it says nothing."""
+    rows = passage.get("rows") or []
+    if "TOPIC/SUBTOPIC" in passage.get("columns", []):  # a page of the book's own index
+        return None
+    names = [max((cell for cell in row if is_written_in(cell, question)), key=len, default="") for row in rows]
+    longest = max(map(len, names), default=0)
+    asked_about = [index for index, name in enumerate(names) if longest and len(name) == longest]
+    if len(asked_about) != 1:
+        return None
+    asked_row = asked_about[0]
+    others = rows[:asked_row] + rows[asked_row + 1 :]
+
+    added = new_numbers(question, answer)
+    if added:
+        raw, value = next(iter(added.items()))
+        in_asked_row, *in_others = [
+            any(value in extract_numbers(cell).values() for cell in row) for row in [rows[asked_row], *others]
+        ]
+        is_other = len(added) == 1 and any(in_others) and not in_asked_row
+        return {"row": asked_row, "name": names[asked_row], "value": raw} if is_other else None
+
+    def values_in(row: list[str]) -> dict:
+        answer_text = CITATION.sub(" ", answer)
+        return {
+            plain_words(cell): cell for cell in row if is_written_in(cell, answer_text) and not is_written_in(cell, question)
+        }
+
+    values = {words: cell for row in others for words, cell in values_in(row).items()}
+    asked_text = " ".join(rows[asked_row])
+    if values_in(rows[asked_row]) or len(values) != 1 or is_written_in(*values.values(), asked_text):
+        return None
+    return {"row": asked_row, "name": names[asked_row], "value": next(iter(values.values()))}
+
+
 def find_quote(answer: str, text: str) -> str | None:
     """The sentence of the passage that shares the most words and numbers with the answer. None when it
     shares under half: then no single sentence proves the answer, and the whole passage is shown."""
@@ -130,7 +177,9 @@ def find_evidence(question: str, answer: str, passage: dict, positions: dict) ->
         quote = find_quote(answer, passage["text"])
         return {"kind": "text", "quote": quote} if quote else None
 
-    row = find_answer_row(question, answer, passage)
+    other_row = find_other_row(question, answer, passage)
+    # After that warning, the row to look at is the one the engineer asked about
+    row = other_row["row"] if other_row else find_answer_row(question, answer, passage)
     if row is None:
         return None
     position = positions.get(passage["id"], {})
@@ -142,6 +191,7 @@ def find_evidence(question: str, answer: str, passage: dict, positions: dict) ->
         "kind": "row",
         "row": row,
         "cells": passage["rows"][row],
+        "other_row": other_row,
         "unprinted_unit": find_unprinted_unit(question, answer, passage),
         "value_column": value_columns[0] if len(value_columns) == 1 else None,
         # the OCR mixed two printed rows here: the number may belong to the other one
