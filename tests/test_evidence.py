@@ -29,6 +29,12 @@ assert find_answer_row(QUESTION, ANSWER, table) == 1
 assert find_answer_row(QUESTION, "It is 5.55 kg/m [1].", table) is None  # the new number is in no row
 assert find_answer_row(QUESTION, ANSWER, {**table, "rows": [ROWS[1], ROWS[1]]}) is None  # two rows fit
 
+# With no number in the question, one row must hold the answer's number and a word of the question
+PAINTS = {**table, "rows": [["Cement paints (Snowcem)", "30", "1"], ["Exterior emulsion (Ace)", "79", "3"], ["Primer", "30", "2"]]}
+assert find_answer_row("What does Snowcem cost?", "Snowcem costs Rs. 30 per liter [1].", PAINTS) == 0
+assert find_answer_row("What is the cheapest option?", "It costs Rs. 30 per liter [1].", PAINTS) is None  # no row is named
+assert find_answer_row("Snowcem or primer?", "Both cost Rs. 30 per liter [1].", PAINTS) is None  # two rows are named
+
 proof = find_evidence(QUESTION, ANSWER, table, {"t": {"mixed": [1]}})
 assert proof["value_column"] == 3 and proof["mixed"]  # a row the OCR mixed up is flagged
 

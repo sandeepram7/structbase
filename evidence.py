@@ -83,16 +83,23 @@ def plain_powers(text: str) -> str:
 def find_answer_row(question: str, answer: str, passage: dict) -> int | None:
     """The one row that holds the most of the question's and answer's numbers, at least 2 of them,
     including one the engineer did not type. Shared words decide between rows with equal numbers;
-    if two rows still fit equally well, neither is proof."""
+    if two rows still fit equally well, neither is proof.
+    "What does Snowcem cost?" has only the answer's number to go by. That is enough when a single row
+    holds it together with a word of the question."""
     added = set(new_numbers(question, answer).values())
     wanted = added | set(extract_numbers(f"{question} {CITATION.sub(' ', answer)}").values())
     words = set(ANY_WORD.findall(f"{question} {answer}".lower()))
-    scores = []
-    for row in passage.get("rows") or []:
+    asked_words = set(WORD.findall(question.lower()))
+    scores, named_rows = [], []
+    for index, row in enumerate(passage.get("rows") or []):
         found = {value for cell in row for value in extract_numbers(cell).values()} & wanted
         shared_words = words & set(ANY_WORD.findall(" ".join(row).lower()))
         scores.append((len(found) if found & added else 0, len(shared_words)))
+        if found & added and asked_words & shared_words:
+            named_rows.append(index)
     best = max(scores, default=(0, 0))
+    if best[0] == 1 and len(named_rows) == 1:
+        return named_rows[0]
     if best[0] < 2 or scores.count(best) > 1:
         return None
     return scores.index(best)
