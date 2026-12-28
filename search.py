@@ -192,6 +192,12 @@ class SearchIndex:
         unique_ids = list(dict.fromkeys(row[0] for row in rows))
         return unique_ids[: CONFIG["max_exact_matches"]]
 
+    def find_missing_clauses(self, question: str) -> list[str]:
+        """Clause numbers the question names that the books do not have, not even as a section."""
+        numbers = dict.fromkeys(find_clause_numbers(TABLE_NUMBER.sub("", FIGURE_NUMBER.sub("", question))))
+        known = "select 1 from units where clause = ? or clause like ? or json_extract(json, '$.section') like ? limit 1"
+        return [n for n in numbers if not self.db.execute(known, (n, f"{n}.%", f"{n} %")).fetchone()]
+
     def find_by_keyword(self, question: str) -> list[int]:
         words = re.findall(r"[A-Za-z0-9]+", question)
         if not words:

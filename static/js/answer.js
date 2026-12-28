@@ -5,6 +5,7 @@
 
 import { byId, callServer, copyText, isWide, linkLabel, make, makeButton, makeLink, makeIcon, makePart, passageTitle, plural, saveEvent } from "./common.js";
 
+import { appendWithFormulas, hasFormula } from "./formula.js";
 import { closePage, drawPage, isPageOpen, makeRowStrip, rowMarks, viewerFor } from "./scan.js";
 import { rememberChat, setOpenChat, setWaitingChat, showNotice } from "./sidebar.js";
 
@@ -27,7 +28,7 @@ function makeSentence(result, large) {
   const text = result.answer.replace(/^(from|according to) source \[\d+\],\s*(\w)/i, (whole, from, letter) => letter.toUpperCase()).replaceAll("**", "");
   let last = 0;
   for (const match of text.matchAll(/\s*\[(\d+(?:\s*,\s*\d+)*)\]/g)) {
-    sentence.append(text.slice(last, match.index));
+    appendWithFormulas(sentence, text.slice(last, match.index));
     for (const number of match[1].split(",").map(Number)) {
       const passage = result.sources[number - 1];
       if (!passage || result.cited.length === 1) continue;
@@ -37,7 +38,7 @@ function makeSentence(result, large) {
     }
     last = match.index + match[0].length;
   }
-  sentence.append(text.slice(last));
+  appendWithFormulas(sentence, text.slice(last));
   return sentence;
 }
 
@@ -46,6 +47,8 @@ function describeOutcome(result) {
   const added = result.numbers.filter(number => !number.in_question);
   if (result.evidence?.other_row) return ["check", "May be from the wrong row"];
   if (result.evidence?.mixed) return ["check", "Read the value off the scan"];
+  // The check compares numbers. It cannot tell whether a formula is put together as in the book
+  if (hasFormula(result.answer)) return ["check", "Compare the formula with the book"];
   if (result.status === "corrected") return ["check", "Source corrected by the number check"];
   if (added.some(number => number.calculated)) return ["check", "Calculated from the source, arithmetic checked"];
   if (!added.length) return ["check", "No number to check here, so read the source"];
@@ -56,7 +59,9 @@ function proofFor(result) {
   const passage = result.sources[result.proof - 1];
   const evidence = result.evidence;
   const isRow = evidence?.kind === "row" && !evidence.mixed;
-  const placed = isRow ? rowMarks(passage, evidence.position, evidence.row, evidence.value_column) : null;
+  const paragraph = evidence?.kind === "text" && passage.boxes[evidence.paragraph];
+  const placed = isRow ? rowMarks(passage, evidence.position, evidence.row, evidence.value_column)
+    : paragraph ? { page: paragraph.page, marks: [paragraph] } : null;
   return { passage, evidence, placed };
 }
 
@@ -66,7 +71,7 @@ function openProof(turn, byItself = false) {
   // A whole table is no exact place to point at
   const answer = placed || passage.type !== "table" ? turn.body.querySelector(".headline, .sentence") : null;
   openPassage(passage, { placed, byItself, answer,
-    note: placed ? `${evidence.other_row ? "The row you asked about is" : "Answer's row"} marked in yellow` : "Source marked in yellow" });
+    note: `${!placed || evidence.kind === "text" ? "Source" : evidence.other_row ? "The row you asked about is" : "Answer's row"} marked in yellow` });
 }
 
 function makeSources(turn) {
@@ -99,7 +104,7 @@ function makeBookSays(turn) {
   const { passage, evidence, placed } = proofFor(turn.result);
   const isText = evidence?.kind === "text";
   let words;
-  if (placed) words = [makeRowStrip(passage, evidence.position, evidence.row, evidence.value_column)];
+  if (placed && !isText) words = [makeRowStrip(passage, evidence.position, evidence.row, evidence.value_column)];
   else if (isText) words = [make("blockquote", "", evidence.quote)];
   else if (evidence?.kind === "row" && !evidence.mixed) words = [make("p", "", evidence.cells.filter(Boolean).join(", ")), passageAsText(passage)];
   else words = [passageAsText(passage)];
@@ -298,8 +303,10 @@ function makePages({ result }) {
 
 function makeNotFound({ result }) {
   const read = plural(result.sources.length, "passage"), suggested = result.did_you_mean;
+  const missing = result.missing_clauses;
   return [
     make("p", "sentence large", result.off_topic ? "The books do not seem to cover this" : result.looked_further ? "Still no answer found" : "No answer found"),
+    missing.length ? make("p", "warning", `No clause ${missing.join(" or ")} was found in the books. Check the number.`) : null,
     make("p", "muted", result.off_topic
       ? "No passage is close to this question, so none was read. You can have the closest ones read anyway, which takes longer."
       : result.looked_further

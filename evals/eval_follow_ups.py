@@ -34,6 +34,9 @@ def main() -> None:
                     test.get("without", "\n") not in full.lower()
                 )
             result = pipeline.answer(full, just_read=just_read)
+            # An off-topic question is refused before the model is asked, so there is no answer text
+            if result["not_found"]:
+                result["answer"] = "NOT FOUND"
             is_right = result["status"] != "unverified" and all(
                 word.lower() in result["answer"].lower() for word in test["answer"]
             )

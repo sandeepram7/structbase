@@ -30,4 +30,10 @@ assert rewrite("and for 4.0 mm?", EARLIER[0]["question"]) == "and for 4.0 mm?"  
 assert rewrite("and thicker?", "Weight of a 72 x 72 x 6.3 mm section?") == "and thicker?"  # invented 6.3
 assert rewrite("explain clause 3.9.7", "Explain clause 3.9.7.") == "explain clause 3.9.7"  # a new topic
 assert rewrite("why?", "") == "why?"
+
+# "that clause" is filled in from the record, not guessed by the model
+PLACED = [{**EARLIER[0], "source": "clause 3.9.7 of Part 1 (Overturning)"}, {**EARLIER[0], "source": None}]
+assert rewrite("What are the exceptions to that clause?", "", PLACED) == "What are the exceptions to clause 3.9.7 of Part 1 (Overturning)?"
+assert rewrite("What does that table show?", "", PLACED) == "What does that table show?"  # no table was cited
+assert rewrite("What does that clause say?", "", EARLIER) == "What does that clause say?"  # nothing on record
 print("PASS: follow-ups")

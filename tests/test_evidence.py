@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from evidence import find_answer_row, find_evidence, find_headline, find_other_row, find_proof_number, find_quote  # noqa: E402
+from evidence import find_answer_row, find_evidence, find_headline, find_other_row, find_paragraph, find_proof_number, find_quote  # noqa: E402
 
 QUESTION = "What is the weight per metre of a 72 x 72 x 4.8 mm square hollow steel section?"
 ANSWER = "The weight per metre of a 72 x 72 x 4.8 mm square hollow steel section is 9.66 kg/m [1]."
@@ -52,6 +52,12 @@ assert proof["value_column"] == 3 and proof["mixed"]  # a row the OCR mixed up i
 
 text = "Bricks are made of clay. The backfill is placed after 14 days of curing. Drains follow."
 assert find_quote("Backfill is placed after 14 days [1].", text) == "The backfill is placed after 14 days of curing."
+
+# One paragraph is marked only when it holds all that the answer shares with the passage
+UNITS = {"text": "Pressure is a force over an area.\nOne N/mm² equals 1000000 Pa exactly.\nStress has units too.\n", "boxes": [1, 2, 3]}
+assert find_paragraph("It equals 1000000 Pa [1].", UNITS) == 1
+assert find_paragraph("Pressure is force; it equals 1000000 Pa [1].", UNITS) is None  # two paragraphs are needed
+assert find_paragraph("It equals 1000000 Pa [1].", {**UNITS, "boxes": [1, 2]}) is None  # which box is which is unclear
 assert proof["unprinted_unit"] == "kg/m"  # the table prints bare numbers
 with_unit = {**table, "text": "| Designation | Weight (kg/m) |"}
 assert find_evidence(QUESTION, ANSWER, with_unit, {})["unprinted_unit"] is None

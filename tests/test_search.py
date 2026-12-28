@@ -35,6 +35,8 @@ def main() -> None:
     assert find_clause_numbers("weight of a 72 x 72 x 4.8 mm section") == find_clause_numbers("is 2.5 m enough") == []
 
     index = SearchIndex()
+    assert index.find_missing_clauses("What does Clause 99.9.9 in Part 2 say about bearings?") == ["99.9.9"]
+    assert index.find_missing_clauses("Explain clause 3.9.7, section 18.4 and Table 99.9") == []
     for typed, wanted in KNOWN_TABLES:
         found = index.find_tables(typed)[0]
         assert wanted in (found.get("table_no"), found["clause"], found["id"]), (typed, found["title"])

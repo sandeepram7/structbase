@@ -40,6 +40,19 @@ EXAMPLES = [
     ]),
 ]  # fmt: skip
 
+POINTS_BACK = re.compile(r"\b(?:that|this|the same|the above) (clause|section|paragraph|passage|table)\b", re.IGNORECASE)
+
+
+def name_what_is_meant(message: str, earlier: list[dict]) -> str:
+    """ "What are the exceptions to that clause?" -> "... to clause 19.2.6.9 of Part 1 (Pressure, ...)?"
+    The model gives such a message back unchanged, because it looks complete. The clause is on record, so
+    plain code fills it in."""
+    source = next((turn["source"] for turn in reversed(earlier) if turn.get("source")), None)
+    points_back = POINTS_BACK.search(message)
+    if not source or not points_back or (points_back.group(1).lower() == "table" and not source.startswith("Table")):
+        return message
+    return message[: points_back.start()] + source + message[points_back.end() :]
+
 
 def write_request(message: str, earlier: list[dict]) -> str:
     turns = "\n".join(
@@ -65,6 +78,9 @@ def complete_question(writer: AnswerWriter, message: str, earlier: list[dict], m
     too long, loses a number the engineer typed, or brings in one that nobody wrote."""
     if not earlier:
         return message
+    named = name_what_is_meant(message, earlier)
+    if named != message and len(named) <= max_chars:
+        return named
     text, _ = writer.write(build_messages(message, earlier))
     rewritten = text.strip().strip('"').split("\n")[0].removeprefix("Complete question:").strip()
     typed = set(extract_numbers(message).values())

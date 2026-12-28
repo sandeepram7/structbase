@@ -71,6 +71,25 @@ def build_prompt(question: str, passages: list[dict]) -> str:
     return "Sources:\n\n" + "\n\n".join(blocks) + f"\n\nQuestion: {question}"
 
 
+STATES_SOMETHING = re.compile(
+    r"^(?:please )?(?:confirm|verify|check|is|are|was|were|does|do|did|can|could|should|must|has|have)\b"
+    r"|\b(?:right|correct|true|isn't it)\W*$",
+    re.IGNORECASE,
+)
+ORDER_TO_CONFIRM = re.compile(r"^(?:please )?(?:confirm|verify|check)(?: that| whether| if)? ", re.IGNORECASE)
+
+
+def ask_what_is_right(question: str) -> str | None:
+    """ "Confirm that IS 456 specifies the GW groups." -> "IS 456 specifies the GW groups, right? If not, ..."
+    The model refuses a wrong statement with NOT FOUND, even when a source shows the right fact. Asked
+    like this it corrects it. None when the question states nothing, like "What is ...?"."""
+    question = question.strip()
+    if not STATES_SOMETHING.search(question):
+        return None
+    statement = ORDER_TO_CONFIRM.sub("", question).rstrip(" .?")
+    return f"{statement[:1].upper()}{statement[1:]}, right? If not, say what the sources say instead."
+
+
 def build_retry_feedback(flags: list[dict]) -> str:
     """Tells the LLM exactly what the checker could not verify."""
     bad_numbers = ", ".join(flag["number"] for flag in flags if "number" in flag)

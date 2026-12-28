@@ -9,7 +9,7 @@ search.py finds the passages, answer_writer.py asks the LLM, checker.py checks t
 import argparse
 import time
 
-from answer_writer import AnswerWriter, make_passage_label
+from answer_writer import AnswerWriter, ask_what_is_right, make_passage_label
 from checker import check_answer
 from config_loader import load_config
 from page_finder import check_names, describe, find_pages, understand_request
@@ -68,6 +68,13 @@ class AnswerPipeline:
             retry = self.writer.retry_messages(messages, answer_text, check["flags"])
             answer_text, first_attempt["retry_timing"] = self.writer.write(retry)
             check = check_answer(question, answer_text, passages)
+        elif check["status"] == "not_found" and (statement := ask_what_is_right(question)):
+            # The passages come first in the prompt and are already read, so this costs only a few seconds
+            second_text, second_timing = self.writer.write(self.writer.first_messages(statement, passages))
+            second_check = check_answer(question, second_text, passages)
+            if second_check["status"] in ("verified", "corrected"):  # anything less stays refused
+                first_attempt = {"answer": answer_text, "flags": [], "asked_again": statement, "retry_timing": second_timing}
+                answer_text, check = second_text, second_check
 
         return {
             "question": question,

@@ -8,7 +8,7 @@ The answer is written by a small open source LLM (qwen3 4B) that runs fully offl
 
 ## Try it
 
-**Live site:** https://151-185-52-53.sslip.io
+**Live site:** https://217-18-55-214.sslip.io
 
 The server is an 8 core CPU machine with no graphics card. Search results appear in about a second. A typical answer takes 15 to 30 seconds; questions that pull in very large tables take 3 to 4 minutes, because the model must read the whole table.
 
@@ -41,11 +41,12 @@ Questions to try:
 | Source corrected              | A number appears in a different passage than the one cited; that source is added                                                               |
 | Read the value off the scan   | The text of this table row may mix two printed rows (see Known limitations), so the value is not certified                                      |
 | May be from the wrong row     | The question names one row of a table, but the answer's value stands in another. The row asked about is marked, so it can be read there          |
+| Compare the formula with the book | The answer contains a formula. Its numbers are checked, but not whether it is put together as in the book                                  |
 | No number to check here       | The answer contains no number of its own, so nothing was checked. Read the source                                                              |
 | Do not use this answer        | A number appears in none of the passages. The model gets one retry with the failing numbers named; if it still fails, the answer is hidden      |
 | No answer found               | The 5 best passages do not answer the question. "Look further" reads the 10 ranked after them                                                  |
 
-**Ask follow-ups.** Decisions take more than one question, so each answer can be followed by "and for 4.0 mm?" or "which of the two is lighter?". The model first writes the follow-up out as a full question, which is shown as "Understood as: ..." and can be changed. That question is then answered from the books and checked like any other: earlier answers help to understand the question, but are never a source. One link opens the whole conversation, and all its answers can be copied with their sources. Any question can be copied, or edited and asked again; editing an earlier one starts a new chat from that point and keeps the old chat in the sidebar. Stop ends an answer that is no longer wanted, which also frees the model for the next question.
+**Ask follow-ups.** Decisions take more than one question, so each answer can be followed by "and for 4.0 mm?" or "which of the two is lighter?". The model first writes the follow-up out as a full question, which is shown as "Understood as: ..." and can be changed. "That clause" is replaced by the clause the last answer came from. That question is then answered from the books and checked like any other: earlier answers help to understand the question, but are never a source. One link opens the whole conversation, and all its answers can be copied with their sources. Any question can be copied, or edited and asked again; editing an earlier one starts a new chat from that point and keeps the old chat in the sidebar. Stop ends an answer that is no longer wanted, which also frees the model for the next question.
 
 **Come back to earlier chats.** The sidebar lists them by day, with search. Each one can be renamed, linked to or deleted, and a delete can be undone for a few seconds. The list is kept in the visitor's own browser, so deleting a chat clears it there; the audit record on the server stays.
 
@@ -83,7 +84,7 @@ answer
 checked answer + proof on the scan + audit record              evidence.py, app.py, audit_log.py
 ```
 
-`pipeline.py` runs the question steps in order: search, write, check, and one retry if the check fails. A request for a list of pages goes to `page_finder.py` instead, where the model only reads the request and code finds the pages. "Find all pages" under an answer lists every page on its topic.
+`pipeline.py` runs the question steps in order: search, write, check, and one retry if the check fails. When a question states something ("Confirm that ...") and the model finds no answer, it is asked once more whether the sources say something different, so a wrong statement is corrected instead of only refused. A request for a list of pages goes to `page_finder.py` instead, where the model only reads the request and code finds the pages. "Find all pages" under an answer lists every page on its topic.
 
 The steps are plain Python with no RAG framework such as LangChain. The flow is short and fixed, the web app needs only five packages, and every step can be read, tested and logged on its own.
 
@@ -300,6 +301,7 @@ This copies the committed files, the search index and the PDFs, installs Ollama,
 | `python tests/test_follow_up.py`                 | When a rewritten follow-up is used, and when the typed words are kept                                        | nothing       |
 | `python tests/test_page_finder.py`               | Reading the page request, combining topics, and dropping unsafe names                                        | nothing       |
 | `python tests/test_events.py`                    | Feedback is saved apart from the answers                                                                     | nothing       |
+| `python tests/test_wrong_statement.py` | A wrong statement is asked about a second time, and stays refused when that fails | nothing |
 | `python tests/test_reading_order.py` | A follow-up keeps the passages just read in their order |
 | `python tests/test_spelling.py` | Misspelt words get a suggestion; real words are left alone |
 | `python tests/test_table_positions.py`           | Row positions are in order and on the right page                                                             | parsed units, index |
@@ -367,6 +369,7 @@ Every tunable value is in [config.json](config.json), with a note explaining it.
 
 - **The checker proves a number is in the cited passage, not that it is the right number.** A value from the neighbouring row of the same table passes. A warning appears when the question names a row and the value stands only in another one, but it needs the row's name written as in the table. The marked row next to the answer is the other defence.
 - **Only numbers are checked**, not words or units. Some tables, such as the hollow section table, print no units at all: the model adds them, and the page says so. Small numbers like 2 or 5 prove little, since they appear almost everywhere.
+- **Formulas are not checked.** They are shown as in print (with KaTeX, served by the app itself), but the check compares only numbers, so a wrong symbol or a swapped fraction would pass. OCR also misreads some: it read "½" as a letter in clause 3.9.3.1. The page asks the engineer to compare them with the book.
 - **OCR is imperfect.** Small spelling slips occur, formulas inside a sentence come out as plain text, and 3 tables lost their row structure (part 1 pages 244 and 902, part 2 page 135). The page image is always shown next to the answer.
 - **Drawings are not read.** The brief asks to skip them, so only their captions are searchable. When the answer is printed inside a drawing (Figure 4.6 shows weep holes at 1 m centres behind an abutment), the system says "No answer found" and lists the figure among the closest passages, so the engineer can read it on the page.
 - **"No answer found" can hide a partial answer.** The model replies "NOT FOUND" when no passage fully answers the question, even if one of them says something useful about it. The closest passages are listed for this reason.

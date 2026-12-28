@@ -56,7 +56,10 @@ export async function openAudit(id) {
   ]));
   const raw = [make("p", "sentence", record.raw_llm_answer)];
   if (record.first_attempt) {
-    raw.unshift(make("p", "", "The first attempt failed the number check, so the model was asked once more. First attempt:"),
+    const { asked_again: askedAgain } = record.first_attempt;
+    raw.unshift(make("p", "", askedAgain
+      ? `The model first found no answer. The question states something, so it was asked again as: "${askedAgain}" First attempt:`
+      : "The first attempt failed the number check, so the model was asked once more. First attempt:"),
       make("p", "sentence", record.first_attempt.answer),
       make("p", "", "Second attempt:"));
   }

@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from answer_writer import make_passage_label
+from answer_writer import BOOK_NAMES, make_passage_label, own_clause
 from audit_log import AuditLog
 from config_loader import PROJECT_DIR, load_config
 from evidence import find_evidence, find_headline, find_proof_number, load_table_positions
@@ -162,6 +162,7 @@ class AnswerResponse(BaseModel):
     timing: dict
     looked_further: bool
     off_topic: bool  # nothing in the books is close, so the model did not read
+    missing_clauses: list[str]  # clause numbers in the question that the books do not have
     did_you_mean: list[str]  # the question with its spelling corrected, when no answer was found
     sources: list[Passage]
     record_id: str
@@ -187,6 +188,7 @@ def make_response(result: dict, record_id: str) -> AnswerResponse:
         evidence=evidence,
         standards=standards,
         related=[Passage.from_unit(unit) for unit in related],
+        missing_clauses=pipeline.index.find_missing_clauses(result["question"]) if result["status"] == "not_found" else [],
         did_you_mean=suggest_questions(result["question"]) if result["status"] == "not_found" else [],
         sources=[Passage.from_unit(unit) for unit in result["sources"]],
         record_id=record_id,
@@ -219,7 +221,11 @@ def understand(follow_up: FollowUp) -> CompleteQuestion:
     """A follow-up as a full question: "and for 4.0 mm?" -> "What is the weight per metre of ..."."""
     earlier = [
         # An answer that failed the check must not feed its numbers into the next question
-        {"question": record["question"], "answer": record["answer_shown"] if is_usable(record) else "not found"}
+        {
+            "question": record["question"],
+            "answer": record["answer_shown"] if is_usable(record) else "not found",
+            "source": name_source(record),
+        }
         for record in audit_log.conversation(follow_up.after, CONFIG["earlier_questions_read"])
     ]
     try:
@@ -237,6 +243,21 @@ def every_page(question: Question) -> CompleteQuestion:
     except OSError as error:
         raise HTTPException(503, f"The language model is not reachable: {error}") from error
     return CompleteQuestion(question=f"Which pages mention {topic}?")
+
+
+def name_source(record: dict) -> str | None:
+    """The clause or table an answer was read from, as an engineer would name it in the next question."""
+    if not record["cited"] or not is_usable(record):
+        return None
+    proof = find_proof_number(record["answer_shown"], record["cited"], record["citations_added_by_checker"])
+    passage = pipeline.index.get_unit_by_name(record["passages"][proof - 1]["id"])
+    clause, title = own_clause(passage), passage["title"]
+    if passage.get("table_no"):
+        return f"Table {passage['table_no']} of {BOOK_NAMES[passage['book']]}"
+    if not clause:
+        return None
+    where = clause if clause.startswith("Appendix") else f"clause {clause}"
+    return f"{where} of {BOOK_NAMES[passage['book']]}" + (f" ({title})" if title and len(title) <= 80 else "")
 
 
 def is_usable(record: dict) -> bool:

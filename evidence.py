@@ -163,6 +163,23 @@ def find_quote(answer: str, text: str) -> str | None:
     )
 
 
+def find_paragraph(answer: str, passage: dict) -> int | None:
+    """The one paragraph to mark. Only when it holds every word and number the answer shares with the whole
+    passage, so that nothing the answer rests on is left unmarked."""
+    paragraphs = passage["text"].strip("\n").split("\n")
+    if len(paragraphs) != len(passage["boxes"]):  # a paragraph that runs over two pages has two boxes
+        return None
+    answer = CITATION.sub(" ", answer)
+    words, numbers = set(WORD.findall(answer.lower())), set(extract_numbers(answer).values())
+
+    def shared(text: str) -> int:
+        return len(words & set(WORD.findall(text.lower()))) + len(numbers & set(extract_numbers(text).values()))
+
+    counts = [shared(paragraph) for paragraph in paragraphs]
+    best = max(counts)
+    return counts.index(best) if best and best == shared(passage["text"]) and counts.count(best) == 1 else None
+
+
 def find_proof_number(answer: str, cited: list[int], moves: list[dict]) -> int:
     """Which cited passage to open first: the one holding a number the checker had to look up elsewhere,
     otherwise the one the answer cites first."""
@@ -175,7 +192,7 @@ def find_proof_number(answer: str, cited: list[int], moves: list[dict]) -> int:
 def find_evidence(question: str, answer: str, passage: dict, positions: dict) -> dict | None:
     if passage["type"] != "table":
         quote = find_quote(answer, passage["text"])
-        return {"kind": "text", "quote": quote} if quote else None
+        return {"kind": "text", "quote": quote, "paragraph": find_paragraph(answer, passage)} if quote else None
 
     other_row = find_other_row(question, answer, passage)
     # After that warning, the row to look at is the one the engineer asked about
