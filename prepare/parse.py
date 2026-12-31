@@ -16,6 +16,7 @@ from collections import Counter
 
 from docling_core.types.doc import DoclingDocument
 
+from prepare.list_order import repair_lists
 from shared.books import BOOK_NAMES, FIGURE_NUMBER, OCR_DIR, STATS_FILE, TABLE_NUMBER, UNITS_FILE
 from shared.config_loader import load_config
 
@@ -42,6 +43,7 @@ class BookParser:
         self.units = []
         self.unit_count = 0
         self.clause = None
+        self.clause_lines = []  # the fragments of the open clause, each with its boxes
         self.chapter = None
         self.section = None
         self.printed_page_by_pdf_page = {}
@@ -159,6 +161,7 @@ class BookParser:
 
         self.clause["text"] += line + "\n"
         add_positions(self.clause, doc, item)
+        self.clause_lines.append({"text": line, "boxes": [make_page_box(doc, place) for place in item.prov]})
 
     def _find_clause_start(self, line: str) -> tuple[str, str] | None:
         """The number of a new clause or appendix, and the words after it."""
@@ -180,6 +183,7 @@ class BookParser:
     def _open_clause(self, **fields) -> None:
         self._close_clause()
         self.clause = self._make_unit("clause", **fields)
+        self.clause_lines = []
 
     def _open_next_part(self) -> None:
         """Continues a long clause in a new unit. One vector cannot stand for many topics at once."""
@@ -189,6 +193,9 @@ class BookParser:
 
     def _close_clause(self) -> None:
         if self.clause and self.clause["text"].strip():
+            lines = repair_lists(self.clause_lines)
+            self.clause["text"] = "".join(line["text"] + "\n" for line in lines)
+            self.clause["boxes"] = [box for line in lines for box in line["boxes"]]
             self.clause["refs"] = find_references(self.clause["text"])
             self.units.append(self.clause)
 
