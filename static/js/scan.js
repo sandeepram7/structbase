@@ -27,10 +27,12 @@ export function rowMarks(passage, position, row, valueColumn) {
   return { page: position.page, marks };
 }
 
+export const marksOn = (page, passages) => passages.flatMap(passage => passage.boxes.filter(box => box.page === page));
+
 // The whole passage as marks, on the first page it covers.
 export function passageMarks(passage) {
   const page = passage.boxes[0].page;
-  return { page, marks: passage.boxes.filter(box => box.page === page) };
+  return { page, marks: marksOn(page, [passage]) };
 }
 
 export function drawPage(book, page, marks) {
@@ -96,7 +98,7 @@ export function makeRowStrip(passage, position, row, valueColumn) {
 // ---------- The viewer ----------
 
 // Each view (questions, tables, audit) keeps the page it had open, so coming back shows it again.
-const pages = {};  // view -> { book, page, passage, placed, note, answer }
+const pages = {};  // view -> { book, page, passage, placed, alsoCited, note, answer }
 let activeView = null;
 
 function setOpen(isOpen) {
@@ -109,9 +111,11 @@ function setOpen(isOpen) {
 function show(view, state) {
   pages[view] = state;
   if (view !== activeView) return;  // an answer that finishes while another view is open waits its turn
-  const { book, page, passage, placed, note, answer } = state;
-  const marks = page === placed.page ? placed.marks : passage.boxes.filter(box => box.page === page);
-  const printed = passage.printed_pages[passage.pdf_pages.indexOf(page)];
+  const { book, page, passage, placed, alsoCited, note, answer } = state;
+  const ownMarks = page === placed.page ? placed.marks : marksOn(page, [passage]);
+  const marks = [...ownMarks, ...marksOn(page, alsoCited)];
+  const onThisPage = [passage, ...alsoCited].find(shown => shown.pdf_pages.includes(page));
+  const printed = onThisPage?.printed_pages[onThisPage.pdf_pages.indexOf(page)];
   byId("viewerTitle").textContent = `Part ${book.slice(-1)}, ${printed ? `page ${printed}` : `PDF page ${page}`}`;
   byId("viewerNote").textContent = marks.length
     ? `${note} (PDF page ${page})`
@@ -144,12 +148,14 @@ function show(view, state) {
   });
 }
 
-// Opens a passage's page. `placed` marks one row; without it the whole passage is marked. `answer` is the
-// element the leader line starts from. `byItself`: nobody clicked, so it must not cover the text.
-export const viewerFor = view => (passage, { placed, note = "Source marked in yellow", answer = null, byItself = false } = {}) => {
+// Opens a passage's page. `placed` marks one row; without it the whole passage is marked. `alsoCited` are
+// other passages of the same book to mark too. `answer` is the element the leader line starts from.
+// `byItself`: nobody clicked, so it must not cover the text.
+export const viewerFor = view => (passage, options = {}) => {
+  const { alsoCited = [], note = "Source marked in yellow", answer = null, byItself = false } = options;
   if (byItself && !isWide()) return;
-  placed = placed || passageMarks(passage);
-  show(view, { book: passage.book, page: placed.page, passage, placed, note, answer });
+  const placed = options.placed || passageMarks(passage);
+  show(view, { book: passage.book, page: placed.page, passage, placed, alsoCited, note, answer });
 };
 
 export const isPageOpen = view => view in pages;

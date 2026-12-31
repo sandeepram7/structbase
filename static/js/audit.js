@@ -2,6 +2,7 @@
 // model's own words before any check.
 
 import { byId, callServer, make, makeButton, makeLink, makePart, passageTitle, saveEvent } from "./common.js";
+import { findAlsoCited } from "./answer_parts.js";
 import { closePage, viewerFor } from "./scan.js";
 
 const openPassage = viewerFor("auditView");
@@ -81,5 +82,6 @@ export async function openAudit(id) {
       make("p", "", `${record.answer_model} ${topics ? "understood the request" : "writes the answers"} and ${record.embedding_model} helped the search.`),
       make("p", "", `${Math.round(record.timing.total_s)} seconds in total${noModel ? "" : `, for ${record.timing.prompt_tokens.toLocaleString()} tokens read and ${record.timing.answer_tokens} written`}.`),
       make("p", "", makeLink("The same record as data (JSON)", `/api/record/${id}`)))));
-  if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1], { byItself: true });
+  const alsoCited = result.proof ? findAlsoCited(result) : [];
+  if (result.sources.length) openPassage(result.sources[(result.proof || 1) - 1], { alsoCited, byItself: true });
 }

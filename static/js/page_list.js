@@ -2,7 +2,7 @@
 
 import { makeShortList, openPassage } from "./answer_parts.js";
 import { callServer, make, makeButton, makePart, passageTitle, plural, shorten } from "./common.js";
-import { drawPage } from "./scan.js";
+import { drawPage, marksOn } from "./scan.js";
 
 const PAGES_SHOWN = 8;
 const PICTURES_SHOWN = 5;
@@ -54,8 +54,7 @@ function openPage(found, byItself = false) {
 
 function findMarks(found) {
   const page = found.passages[0].pdf_pages[0];
-  const marks = found.passages.flatMap(passage => passage.boxes.filter(box => box.page === page));
-  return { page, marks };
+  return { page, marks: marksOn(page, found.passages) };
 }
 
 // ---------- Pictures and links ----------

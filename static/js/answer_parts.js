@@ -94,17 +94,28 @@ function findPlace(passage, evidence) {
   return paragraph ? { page: paragraph.page, marks: [paragraph] } : null;
 }
 
+// The other passages the answer cites from the book of its proof
+export function findAlsoCited(result) {
+  const proof = result.sources[result.proof - 1];
+  const cited = result.cited.map(number => result.sources[number - 1]);
+  return cited.filter(passage => passage !== proof && passage.book === proof.book);
+}
+
 // byItself: the page opens it, nobody clicked
 export function openProof(turn, byItself = false) {
   const { passage, evidence, placed } = findProof(turn.result);
 
-  let marked = "Source";
-  if (placed && evidence.kind === "row") marked = evidence.other_row ? "The row you asked about is" : "Answer's row";
+  // An exact row stays the only mark. Otherwise every passage the answer was written from is marked
+  const hasExactRow = placed && evidence.kind === "row";
+  const alsoCited = hasExactRow ? [] : findAlsoCited(turn.result);
+
+  let marked = alsoCited.length ? "Cited text on this page" : "Source";
+  if (hasExactRow) marked = evidence.other_row ? "The row you asked about is" : "Answer's row";
 
   // The leader line starts at the answer. A whole table is no exact place to point at
   const hasExactPlace = placed || passage.type !== "table";
   const answer = hasExactPlace ? turn.body.querySelector(".headline, .sentence") : null;
-  openPassage(passage, { placed, byItself, answer, note: `${marked} marked in yellow` });
+  openPassage(passage, { placed, alsoCited, byItself, answer, note: `${marked} marked in yellow` });
 }
 
 // The book's own words or row, inside the answer
