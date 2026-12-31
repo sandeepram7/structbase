@@ -25,6 +25,8 @@ def summarise(model: str, device: str, results: list[dict]) -> dict:
     in_book = [r for r in results if not r.get("out_of_book")]
     out_of_book = [r for r in results if r.get("out_of_book")]
     times = [r["timing"]["total_s"] for r in results]
+    # An off-topic question is refused before the LLM reads anything, so it has only a total time
+    written = [r["timing"] for r in results if "answer_tokens" in r["timing"]]
     return {
         "model": model,
         "device": device,
@@ -36,9 +38,9 @@ def summarise(model: str, device: str, results: list[dict]) -> dict:
         "retried": sum(bool(r.get("first_attempt")) for r in results),
         "median_s": statistics.median(times),
         "max_s": max(times),
-        "median_answer_tokens": statistics.median(r["timing"]["answer_tokens"] for r in results),
-        "median_read_s": statistics.median(r["timing"]["read_s"] for r in results),
-        "median_write_s": statistics.median(r["timing"]["write_s"] for r in results),
+        "median_answer_tokens": statistics.median(timing["answer_tokens"] for timing in written),
+        "median_read_s": statistics.median(timing["read_s"] for timing in written),
+        "median_write_s": statistics.median(timing["write_s"] for timing in written),
     }
 
 

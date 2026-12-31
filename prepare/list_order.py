@@ -13,9 +13,10 @@ from itertools import groupby
 # "a)", "(a)", "iv)", "12)", and "(e " that lost its second bracket
 LABEL = re.compile(r"\((\w)\s|\(?(\w{1,5})\)")
 
+ROMAN_NUMERALS = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx"
 SERIES = (
     list(string.ascii_lowercase),
-    "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(),
+    ROMAN_NUMERALS.split(),
     [str(number) for number in range(1, 100)],
 )
 

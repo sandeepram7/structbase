@@ -46,6 +46,9 @@ def main() -> None:
             results = [json.loads(line) for line in file][:-1]  # the last line is the run summary
         counts = Counter()
         for result in results:
+            if result.get("off_topic"):  # refused before the LLM wrote anything, so there is nothing to check
+                counts["not_found"] += 1
+                continue
             text = result.get("raw_answer", result["answer"])
             passages = [load_unit(source["id"]) for source in result["sources"]]
             check = AnswerChecker(result["question"], passages).check(text)

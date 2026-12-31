@@ -46,7 +46,8 @@ def main() -> None:
             results = [json.loads(line) for line in file]
         summary = results.pop()["summary"]
         for result in results:  # re-judge with the current rule, so older runs are scored the same way
-            result["not_found"] = NOT_FOUND_REPLY in result["answer"].upper() and not result["cited"]
+            is_refusal = NOT_FOUND_REPLY in result["answer"].upper() and not result["cited"]
+            result["not_found"] = is_refusal or result.get("off_topic", False)
         in_book = [r for r in results if not r.get("out_of_book")]
         out_of_book = [r for r in results if r.get("out_of_book")]
         refused_in_book = sum(r["not_found"] and r["in_top5"] for r in in_book)

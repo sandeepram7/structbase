@@ -17,7 +17,14 @@ def make_list(labels: str) -> list[tuple[str, float]]:
 
 
 # Clause 1.5.7: "a)" was read as "(e", and e) came before d)
-window_list = [("(e Wooden", 0.30), ("b) As", 0.33), ("c) Day", 0.37), ("e) Fen", 0.50), ("d) For", 0.46), ("f) Win", 0.53)]
+window_list = [
+    ("(e Wooden", 0.30),
+    ("b) As", 0.33),
+    ("c) Day", 0.37),
+    ("e) Fen", 0.50),
+    ("d) For", 0.46),
+    ("f) Win", 0.53),
+]
 assert read(*window_list) == "a) b) c) d) e) f)"
 
 # Order only, and with Roman numbers
