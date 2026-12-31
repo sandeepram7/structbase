@@ -55,7 +55,8 @@ envs/app/Scripts/python -m evals.eval_retrieval      # the 45 test questions
 | --- | --- |
 | The right passage is among the 5 the model reads | [45 of 45](evals/retrieval_report.md) |
 | The answer states the fact in the book | [42 of 42](evals/correctness_report.md), 3 questions have no single fact |
-| Questions the books do not answer are refused | [10 of 10](evals/answer_report.md) |
+| Questions the books do not answer are refused | [10 of 10](evals/answer_report.md), and [12 of 12](evals/wrong_facts_report.md) more |
+| Questions that contain a wrong fact | [Of 16, 6 corrected and 10 refused](evals/wrong_facts_report.md) |
 | Rewordings answered with the right fact | [28 of 30](evals/paraphrase_report.md) |
 | Follow-ups answered correctly | [19 of 19](evals/follow_up_report.md) |
 

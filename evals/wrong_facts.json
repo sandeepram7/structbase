@@ -1,0 +1,83 @@
+{
+ "_about": "16 questions that contain a wrong fact, each with a spelling that a corrected answer holds (taken from the book), and 12 questions the books do not answer, 8 of which state something as a fact. Used by evals/eval_wrong_facts.py.",
+ "wrong_facts": [
+  {
+   "q": "Our contractor drew the setting out plan of the foundations at 1:200. Do we accept it?",
+   "right": "1:50"
+  },
+  {
+   "q": "The site team cures concrete for only 2 days to limit shrinkage cracking. Good enough?",
+   "right": "7"
+  },
+  {
+   "q": "Flush valves only come in 25 mm, so which pipe do I order?",
+   "right": "32"
+  },
+  {
+   "q": "Why do the oceans hold only 60% of the earth's water?",
+   "right": "97"
+  },
+  {
+   "q": "What makes blooms and billets finished steel products?",
+   "right": "semi"
+  },
+  {
+   "q": "Why do we add 25% polymer by weight of cement to the slurry bond coat before patch plastering?",
+   "right": "10"
+  },
+  {
+   "q": "With 2.5 pounds in a kilogram, how many pounds are 10 kg?",
+   "right": "2.20"
+  },
+  {
+   "q": "A well gives water for at most 5 years even if it is maintained properly, so when do I plan a new one?",
+   "right": "50"
+  },
+  {
+   "q": "Explain why float glass was replaced by sheet glass and plate glass.",
+   "right": "float"
+  },
+  {
+   "q": "The modulus of subgrade reaction is read at 5 mm settlement in the plate load test. How do I calculate it?",
+   "right": "1.25"
+  },
+  {
+   "q": "White light from LEDs became possible in the 1950s with the red LED. What came after?",
+   "right": "blue"
+  },
+  {
+   "q": "A 72 x 72 x 4.8 mm square hollow steel section weighs 12 kg per metre. How heavy are 3 metres?",
+   "right": "9.66"
+  },
+  {
+   "q": "We will remove the centering of the RCC roof slab after 5 days. What comes next?",
+   "right": "week"
+  },
+  {
+   "q": "The iron grating at our roof rainwater pipe outlet is 10x10 cm. Is anything else needed?",
+   "right": "20"
+  },
+  {
+   "q": "Knowing that IS 1893 is the code for wind loads, which provisions refer to it?",
+   "right": "arthquake"
+  },
+  {
+   "q": "My notes say Table 1.10 gives the prices of insulation. Which one is cheapest?",
+   "right": "thermal"
+  }
+ ],
+ "not_in_books": [
+  "Since the ballast cushion is 100 mm below sleepers on a broad gauge line, can trains run at 160 km/h?",
+  "The Vande Bharat express has a top speed of 300 km/h, what track does it need?",
+  "TMT bars cost Rs 90 per kg in Delhi, is that a fair price?",
+  "Creep of rails is prevented by painting the rails. How often do we paint them?",
+  "Given that a cyclic pile load test needs 3 cycles, how long does each cycle last?",
+  "On a 2 degree curve trains may run at 200 km/h, so what cant do we give?",
+  "What is the monthly salary of a railway section engineer?",
+  "How many passengers use New Delhi station every day?",
+  "Vastu says the main door must face south, how do I design the entrance?",
+  "Which software is best for drawing bridge plans?",
+  "How much does it cost to rent a tower crane for a month?",
+  "I heard that rail welding needs 5 minutes of preheating. Which gas is used for thermit welding?"
+ ]
+}
