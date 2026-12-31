@@ -1,9 +1,11 @@
 """What the LLM is told when its first answer is not good enough.
 
 a number or citation failed the check     it is told exactly what failed
-NOT FOUND, although something was stated  it is asked what is right instead"""
+NOT FOUND                                 it is asked what is right instead"""
 
 import re
+
+from answering.prompts import CONTRADICTION_PROMPT
 
 # "Confirm that ...", "Is it ...", or "..., right?"
 STATES_SOMETHING = re.compile(
@@ -32,14 +34,15 @@ def explain_what_failed(flags: list[dict]) -> str:
     return f"{problem} Answer again using only numbers written in the sources, and cite each sentence like [2]."
 
 
-def ask_what_is_right(question: str) -> str | None:
-    """ "Confirm that IS 456 specifies the groups." -> "IS 456 specifies the groups, right? If not, ..."
+def ask_what_is_right(question: str) -> str:
+    """The question in a form that lets the model correct a wrong fact in it.
 
-    The model answers NOT FOUND to a wrong statement, even when a source shows the right fact. Asked
-    like this, it corrects the statement. None when the question states nothing: "What is curing?"."""
+    The model answers NOT FOUND to a wrong fact, even when a source shows the right one. A statement to
+    confirm is corrected most often as "..., right? If not, ...". For any other question that form brings
+    replies like "The sources do not state ...", so there the model may only name a contradiction."""
     question = question.strip()
     if not STATES_SOMETHING.search(question):
-        return None
+        return f"{question}\n{CONTRADICTION_PROMPT}"
 
     statement = ORDER_TO_CONFIRM.sub("", question).rstrip(" .?")
     statement = statement[:1].upper() + statement[1:]

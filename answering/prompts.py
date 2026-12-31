@@ -16,6 +16,12 @@ Rules:
 4. If the sources do not answer the question, reply with exactly: {NOT_FOUND_REPLY}
 5. Answer first in one or two sentences, then any detail the engineer needs."""
 
+# Added to a question that was answered with NOT FOUND
+CONTRADICTION_PROMPT = (
+    "If the question states something that a source contradicts, say what that source says instead. "
+    f"If no source contradicts it, reply with exactly: {NOT_FOUND_REPLY}"
+)
+
 
 # ---------- Writing a follow-up out as a full question ----------
 

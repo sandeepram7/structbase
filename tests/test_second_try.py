@@ -40,7 +40,7 @@ def answer(question: str, *replies: str) -> tuple[dict, int]:
 
 statement = ask_what_is_right("Confirm that pipes are red.")
 assert statement == "Pipes are red, right? If not, say what the sources say instead."
-assert ask_what_is_right("What is curing?") is None
+assert ask_what_is_right("What is curing?").startswith("What is curing?\nIf the question states something")
 
 wrong_statement = "Confirm that IS 456 specifies the GW groups."
 result, calls = answer(wrong_statement, "NOT FOUND", "No, IS 1498 specifies them [1].")
@@ -53,8 +53,15 @@ assert result["status"] == "not_found" and calls == 2
 result, calls = answer(wrong_statement, "NOT FOUND", "No, IS 9999 specifies them [1].")  # in no passage
 assert result["status"] == "not_found" and calls == 2
 
-result, calls = answer("What is the 2025 price?", "NOT FOUND", "not used")  # states nothing
-assert result["status"] == "not_found" and calls == 1
+# The wrong fact may stand anywhere in the question
+result, calls = answer("Since IS 456 specifies the GW groups, where do I buy it?", "NOT FOUND", "No, IS 1498 does [1].")
+assert result["status"] == "verified" and calls == 2
+
+result, calls = answer("Since IS 456 has them, where?", "NOT FOUND", "No, IS 1498 does [1]. NOT FOUND")
+assert result["status"] == "not_found" and calls == 2
+
+result, calls = answer("What is the 2025 price?", "NOT FOUND", "NOT FOUND")
+assert result["status"] == "not_found" and calls == 2 and result["first_attempt"] is None
 
 # A number that failed the check is written again once
 result, calls = answer("Which standard is it?", "IS 9999 [1].", "IS 1498 [1].")

@@ -14,6 +14,7 @@ from answering.checker import AnswerChecker
 from answering.page_finder import PageFinder, describe
 from answering.page_request import PageRequestReader
 from answering.passage_label import make_label
+from answering.prompts import NOT_FOUND_REPLY
 from answering.search import HybridSearch
 from answering.second_try import ask_what_is_right, make_correction_messages
 from shared.config_loader import load_config
@@ -100,13 +101,13 @@ class AnswerPipeline:
         return {**first, "raw_answer": text, "check": checker.check(text), "first_attempt": first_attempt}
 
     def _try_as_statement(self, first: dict, question: str, passages: list[dict], checker: AnswerChecker) -> dict:
-        """Asks what is right instead, when the question states something. The second answer counts only
-        if it passes the check: a refusal is safer than a doubtful correction."""
+        """Asks what is right instead, in case the question contains a wrong fact. The second answer counts
+        only if it passes the check: a refusal is safer than a doubtful correction."""
         statement = ask_what_is_right(question)
-        if statement is None:
+        text, retry_timing = self.writer.write(self.writer.make_first_messages(statement, passages))
+        if NOT_FOUND_REPLY in text.upper():  # even after an explanation: the reply contradicts itself
             return first
 
-        text, retry_timing = self.writer.write(self.writer.make_first_messages(statement, passages))
         check = checker.check(text)
         if check["status"] not in ("verified", "corrected"):
             return first
