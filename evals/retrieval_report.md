@@ -14,20 +14,20 @@
 | meaning only | words | 16 | 81% | 100% | 0.91 |
 | meaning only | paraphrase | 17 | 88% | 100% | 0.93 |
 | meaning only | table | 6 | 100% | 100% | 1.00 |
-| keyword + meaning | all | 45 | 78% | 93% | 0.84 |
+| keyword + meaning | all | 45 | 80% | 93% | 0.86 |
 | keyword + meaning | exact | 6 | 67% | 67% | 0.67 |
 | keyword + meaning | words | 16 | 88% | 100% | 0.94 |
-| keyword + meaning | paraphrase | 17 | 76% | 100% | 0.87 |
+| keyword + meaning | paraphrase | 17 | 82% | 100% | 0.90 |
 | keyword + meaning | table | 6 | 67% | 83% | 0.71 |
-| exact + keyword + meaning | all | 45 | 80% | 98% | 0.88 |
+| exact + keyword + meaning | all | 45 | 82% | 98% | 0.89 |
 | exact + keyword + meaning | exact | 6 | 83% | 100% | 0.92 |
 | exact + keyword + meaning | words | 16 | 88% | 100% | 0.94 |
-| exact + keyword + meaning | paraphrase | 17 | 76% | 100% | 0.87 |
+| exact + keyword + meaning | paraphrase | 17 | 82% | 100% | 0.90 |
 | exact + keyword + meaning | table | 6 | 67% | 83% | 0.71 |
-| final (+ seat rule) | all | 45 | 80% | 100% | 0.88 |
+| final (+ seat rule) | all | 45 | 82% | 100% | 0.89 |
 | final (+ seat rule) | exact | 6 | 83% | 100% | 0.92 |
 | final (+ seat rule) | words | 16 | 88% | 100% | 0.94 |
-| final (+ seat rule) | paraphrase | 17 | 76% | 100% | 0.87 |
+| final (+ seat rule) | paraphrase | 17 | 82% | 100% | 0.90 |
 | final (+ seat rule) | table | 6 | 67% | 100% | 0.74 |
 
 ## Rank of the correct passage per question (- = not in top 10)
@@ -49,7 +49,7 @@
 | Which timber sections are used for door and window frames in houses? | 2 | 1 | 1 | 1 | 1 |
 | What types of door and window handles are covered by IS 208? | 1 | 2 | 1 | 2 | 2 |
 | Are blooms and billets finished or semi-finished steel products? | 1 | 1 | 1 | 1 | 1 |
-| Which metals can be used for the clamps that hold stone cladding slabs in place? | 3 | 1 | 2 | 2 | 2 |
+| Which metals can be used for the clamps that hold stone cladding slabs in place? | 3 | 1 | 1 | 1 | 1 |
 | What is a honed finish on stone? | 1 | 1 | 1 | 1 | 1 |
 | How long does Snowcem cement paint last on an exterior wall and what does it cost? | 1 | 1 | 1 | 1 | 1 |
 | How many pascals is one newton per square millimetre? | 1 | 1 | 1 | 1 | 1 |

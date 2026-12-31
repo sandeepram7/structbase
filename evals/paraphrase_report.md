@@ -34,7 +34,7 @@
 | modern replacement for sheet glass | 1 | correct | 'The modern replacement for sheet glass is float glass [2]. Float glass has completely replaced sheet glass because it is' |
 | What is the procedure for the Windsor probe penetration test on hardened concrete? | 1 | correct | 'The procedure for the Windsor probe penetration test on hardened concrete involves driving a hardened alloy probe with a' |
 | probe penetration test concrete compressive strength procedure | 1 | correct | 'The probe penetration test for concrete compressive strength involves driving a hardened alloy probe of 6.3 mm diameter ' |
-| What percentage of acrylic latex goes into the cement slurry bond coat for patch repairs? | 1 | correct | 'The percentage of acrylic latex in the cement slurry bond coat for patch repairs is 10% by weight of cement [1]. This is' |
+| What percentage of acrylic latex goes into the cement slurry bond coat for patch repairs? | 1 | correct | '10% by weight of cement [1].' |
 | polymer dosage in bond coat slurry for patch plaster | 1 | correct | 'The polymer dosage in bond coat slurry for patch plaster is 10% by weight of cement [1]. \n\nAdditionally, for polymer mod' |
 | How long can a borehole remain productive with good maintenance? | 2 | correct | 'A borehole may be productive for 50 years or more with appropriate materials and careful maintenance [2].' |
 | service life of a well that is well maintained | 2 | correct | 'A borehole may be productive for 50 years or more if it is constructed with appropriate materials and maintained careful' |
