@@ -1,12 +1,8 @@
 """A follow-up keeps the passages the LLM has just read in the order it read them.
 
-python tests/test_reading_order.py"""
+python -m tests.test_reading_order"""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from pipeline import keep_reading_order  # noqa: E402
+from pipeline import keep_reading_order
 
 
 def order(found: str, just_read: str) -> str:

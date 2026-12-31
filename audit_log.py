@@ -1,37 +1,41 @@
-"""Keeps a record of every answer the web app gives: one JSON object per line in logs/audit.jsonl.
+"""Keeps a record of every answer: one line of JSON each in logs/audit.jsonl.
 
-A record holds everything needed to explain an answer later: the question, which search found each
-passage and at what rank, the LLM's raw words, the first attempt if the checker made it retry, the
-checker's verdict and any citation it added, the models used and the timings. The page shows each
-answer's record id, so "how did it produce this?" can always be traced back."""
+A record holds everything needed to explain an answer later: which search found each passage and at
+what rank, the LLM's own words, what the checker decided, the models and the timings. Feedback and
+other events go to a second file, so an answer's record never changes after it is written."""
 
 import json
 import threading
 import uuid
-from datetime import datetime, UTC
+from datetime import UTC, datetime
 from pathlib import Path
 
 PASSAGE_FIELDS = ("id", "book", "clause", "title", "pdf_pages", "printed_pages", "score", "found_by")
+LONGEST_CONVERSATION = 30
 
 
 class AuditLog:
-    def __init__(self, path: Path, embedding_model: str):
-        self.path = path
-        self.events_path = path.with_name("events.jsonl")
-        self.path.parent.mkdir(parents=True, exist_ok=True)
+    def __init__(self, folder: Path, embedding_model: str):
+        folder.mkdir(parents=True, exist_ok=True)
+        self.answers_file = folder / "audit.jsonl"
+        self.events_file = folder / "events.jsonl"
         self.embedding_model = embedding_model
-        self.lock = threading.Lock()  # two answers finishing together must not interleave their lines
+        self.lock = threading.Lock()  # two answers that finish together must not mix their lines
 
-    def record(self, result: dict) -> str:
-        """Appends one answer and returns its record id."""
+    def record_answer(self, result: dict, typed: str, after: str | None, link_label: str | None) -> str:
+        """Saves one answer and returns its record id.
+
+        typed: what the engineer wrote, which differs from the question for a follow-up.
+        after: the record id of the answer it follows."""
         record_id = uuid.uuid4().hex[:12]
+        passages = [{field: passage.get(field) for field in PASSAGE_FIELDS} for passage in result["sources"]]
         entry = {
             "record_id": record_id,
-            "time_utc": datetime.now(UTC).isoformat(timespec="seconds"),
+            "time_utc": get_time(),
             "question": result["question"],
-            "typed": result["typed"],
-            "after": result["after"],
-            "link_label": result["link_label"],
+            "typed": typed,
+            "after": after,
+            "link_label": link_label,
             "page_request": result["page_request"],
             "answer_shown": result["answer"],
             "checker_status": result["status"],
@@ -43,39 +47,45 @@ class AuditLog:
             "citations_added_by_checker": result["moves"],
             "raw_llm_answer": result["raw_answer"],
             "first_attempt": result["first_attempt"],
-            "passages": [{field: passage.get(field) for field in PASSAGE_FIELDS} for passage in result["sources"]],
+            "passages": passages,
             "answer_model": result["model"],
             "embedding_model": self.embedding_model,
             "timing": result["timing"],
         }
-        self._append(self.path, entry)
+        self._append(self.answers_file, entry)
         return record_id
 
     def record_event(self, event: dict) -> None:
-        """What a visitor did besides asking: feedback on an answer, Stop, a table or an audit trail opened.
-        Kept apart from the answers, so that an answer's record never changes after it is written."""
-        self._append(self.events_path, {"time_utc": datetime.now(UTC).isoformat(timespec="seconds"), **event})
+        self._append(self.events_file, {"time_utc": get_time(), **event})
+
+    def find(self, record_id: str) -> dict | None:
+        if not self.answers_file.exists():
+            return None
+
+        with open(self.answers_file, encoding="utf-8") as file:
+            for line in file:
+                entry = json.loads(line)
+                if entry["record_id"] == record_id:
+                    return entry
+        return None
+
+    def find_conversation(self, record_id: str | None, longest: int = LONGEST_CONVERSATION) -> list[dict]:
+        """An answer and the ones before it in the same conversation, oldest first."""
+        records = []
+        while record_id and len(records) < longest:
+            record = self.find(record_id)
+            if record is None:
+                break
+            records.append(record)
+            record_id = record.get("after")
+        records.reverse()
+        return records
 
     def _append(self, path: Path, entry: dict) -> None:
         line = json.dumps(entry, ensure_ascii=False)
         with self.lock, open(path, "a", encoding="utf-8") as file:
             file.write(line + "\n")
 
-    def conversation(self, record_id: str, longest: int) -> list[dict]:
-        """A record and the ones it followed on from, oldest first."""
-        records = []
-        while record_id and len(records) < longest and (record := self.find(record_id)):
-            records.insert(0, record)
-            record_id = record.get("after")
-        return records
 
-    def find(self, record_id: str) -> dict | None:
-        """One record by its id, or None."""
-        if not self.path.exists():
-            return None
-        with open(self.path, encoding="utf-8") as file:
-            for line in file:
-                entry = json.loads(line)
-                if entry["record_id"] == record_id:
-                    return entry
-        return None
+def get_time() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")

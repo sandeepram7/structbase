@@ -1,12 +1,8 @@
 """Self-test of the fact matching used by evals/eval_correctness.py. No LLM or index needed.
 
-  python tests/test_correctness.py"""
+python -m tests.test_correctness"""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "evals"))
-from eval_correctness import contains, missing_facts  # noqa: E402
+from evals.eval_correctness import contains, missing_facts
 
 
 def main() -> None:

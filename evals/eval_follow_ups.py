@@ -1,24 +1,19 @@
 """Are follow-ups understood, and is the answer to the full question right?
 
-  python evals/eval_follow_ups.py      (about a minute on a graphics card) -> evals/follow_up_report.md
+  python -m evals.eval_follow_ups      (about a minute on a graphics card) -> evals/follow_up_report.md
 
 Each follow-up in evals/follow_ups.json goes through the rewrite and then the whole pipeline."""
 
 import json
-import sys
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-from config_loader import load_config  # noqa: E402
-from follow_up import complete_question  # noqa: E402
-from pipeline import AnswerPipeline  # noqa: E402
+from answering.follow_up import complete_question
+from pipeline import build_pipeline
+from shared.config_loader import PROJECT_DIR
 
 
 def main() -> None:
     conversations = json.loads((PROJECT_DIR / "evals/follow_ups.json").read_text(encoding="utf-8"))["conversations"]
-    pipeline = AnswerPipeline()
-    max_chars = load_config()["question_max_chars"]
+    pipeline = build_pipeline()
     rows, understood, answered = [], 0, 0
     for conversation in conversations:
         earlier = conversation.get("before", []) + [
@@ -26,7 +21,7 @@ def main() -> None:
         ]
         just_read = [passage["id"] for passage in pipeline.find_passages(conversation["question"])]
         for test in conversation["follow_ups"]:
-            full = complete_question(pipeline.writer, test["message"], earlier, max_chars)
+            full = complete_question(pipeline.writer, test["message"], earlier)
             if test.get("same"):
                 is_understood = full == test["message"]
             else:
@@ -35,7 +30,7 @@ def main() -> None:
                 )
             result = pipeline.answer(full, just_read=just_read)
             # An off-topic question is refused before the model is asked, so there is no answer text
-            if result["not_found"]:
+            if result["status"] == "not_found":
                 result["answer"] = "NOT FOUND"
             is_right = result["status"] != "unverified" and all(
                 word.lower() in result["answer"].lower() for word in test["answer"]

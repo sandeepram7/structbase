@@ -1,6 +1,6 @@
 """Answer correctness: does each saved answer state the fact the book gives? (no LLM needed)
 
-  python evals/eval_correctness.py      -> evals/correctness_report.md
+  python -m evals.eval_correctness      -> evals/correctness_report.md
 
 Each question in evals/questions.json has "facts": what a correct answer must state, taken from the
 key passage in the book (never from model answers). A fact is a list of acceptable spellings, and
@@ -12,12 +12,11 @@ number only matches a whole number ("70" does not match "700" or "1970")."""
 
 import json
 import re
-import sys
 from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR / "evals"))
-from eval_retrieval import is_correct  # noqa: E402
+from evals.eval_retrieval import is_correct
+from shared.books import UNITS_FILE
+from shared.config_loader import PROJECT_DIR
 
 MAIN_RUN = "qwen3_4b-instruct_gpu"  # the model and settings the site uses
 
@@ -46,7 +45,7 @@ def missing_facts(text: str, facts: list[list[str]]) -> list[str]:
 
 def check_facts_against_book(tests: list[dict]) -> None:
     """Every fact must appear in its question's key passage: the facts come from the book."""
-    with open(PROJECT_DIR / "parsed/units.jsonl", encoding="utf-8") as file:
+    with open(UNITS_FILE, encoding="utf-8") as file:
         units = [json.loads(line) for line in file]
     problems = []
     for test in tests:

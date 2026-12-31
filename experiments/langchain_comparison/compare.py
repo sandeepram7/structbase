@@ -32,9 +32,11 @@ from langchain_ollama import OllamaEmbeddings
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
-sys.path[:0] = [str(PROJECT_DIR), str(PROJECT_DIR / "evals")]
-from eval_retrieval import is_correct  # noqa: E402
-from search import CONFIG, SearchIndex, make_search_text  # noqa: E402
+sys.path.insert(0, str(PROJECT_DIR))
+from answering.search import CONFIG, HybridSearch  # noqa: E402
+from evals.eval_retrieval import is_correct  # noqa: E402
+from pipeline import build_pipeline  # noqa: E402
+from prepare.build_index import make_search_text  # noqa: E402
 
 WORK_DIR = PROJECT_DIR / "cache/langchain"
 OVERLAP = 200
@@ -45,7 +47,7 @@ RERANKER = "ms-marco-MiniLM-L-12-v2"
 
 
 class QuestionEmbeddings(OllamaEmbeddings):
-    """Adds the instruction qwen3-embedding expects before a question, exactly as search.py does."""
+    """Adds the instruction qwen3-embedding expects before a question, exactly as shared/embedder.py does."""
 
     def embed_query(self, text: str) -> list[float]:
         return super().embed_query(CONFIG["query_instruction"] + text)
@@ -109,14 +111,14 @@ def build() -> None:
                 print(f"{cut}: {start} of {len(chunks)}, {time.time() - started:.0f} s", flush=True)
         print(f"{cut}: {store._collection.count()} chunks stored", flush=True)
 
-    # Our own pieces, with the vectors search.py already made: only the place they are kept changes
-    index, collection = SearchIndex(), open_store("our_pieces")._collection
-    units = index.all_units()
+    # Our own pieces, with the vectors build_index.py already made: only the place they are kept changes
+    index, collection = build_pipeline().search, open_store("our_pieces")._collection
+    units = index.store.get_all()
     for start in range(0, len(units), 1000):
         part = units[start : start + 1000]
         collection.upsert(
             ids=[str(i) for i in range(start, start + len(part))],
-            embeddings=index.embeddings[start : start + len(part)],
+            embeddings=index.vectors[start : start + len(part)],
             documents=[make_search_text(unit) for unit in part],
             metadatas=[{"unit": start + i} for i in range(len(part))],
         )
@@ -146,7 +148,7 @@ def words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text.lower())
 
 
-def make_setups(index: SearchIndex) -> dict:
+def make_setups(index: HybridSearch) -> dict:
     """Name -> a function giving the ten best results for a question."""
     setups = {}
     for cut, (name, split) in CUTS.items():
@@ -176,7 +178,7 @@ def make_setups(index: SearchIndex) -> dict:
     ][:10]
     ours_in_chroma = open_store("our_pieces")
     setups["Our pieces, in Chroma"] = lambda question: [
-        index.get_unit(document.metadata["unit"]) for document in ours_in_chroma.similarity_search(question, k=10)
+        index.store.get_by_row(document.metadata["unit"]) for document in ours_in_chroma.similarity_search(question, k=10)
     ]
     setups["Our pieces, in numpy (vectors only)"] = lambda question: index.search(
         question, top_k=10, methods=("meaning",), use_seat_rule=False
@@ -185,15 +187,15 @@ def make_setups(index: SearchIndex) -> dict:
     return setups
 
 
-def compare_speed(index: SearchIndex) -> tuple[float, float, float]:
+def compare_speed(index: HybridSearch) -> tuple[float, float, float]:
     """Milliseconds per search in numpy and in Chroma, and the share of Chroma's top 5 that is truly the top 5."""
     collection = open_store("our_pieces")._collection
     questions = [question for group in read_questions().values() for question, _ in group]
-    vectors = np.array(index.client.embed(CONFIG["embedding_model"], [CONFIG["query_instruction"] + q for q in questions]))
+    vectors = np.array(index.embedder.client.embed(CONFIG["embedding_model"], [CONFIG["query_instruction"] + q for q in questions]))
     vectors = (vectors / np.linalg.norm(vectors, axis=1, keepdims=True)).astype(np.float32)
     collection.query(query_embeddings=vectors[:1], n_results=5)  # the first call loads the index
     started = time.perf_counter()
-    exact = [set(np.argsort(-(index.embeddings @ vector))[:5].tolist()) for vector in vectors]
+    exact = [set(np.argsort(-(index.vectors @ vector))[:5].tolist()) for vector in vectors]
     numpy_ms = (time.perf_counter() - started) * 1000 / len(vectors)
     started = time.perf_counter()
     found = [
@@ -205,7 +207,7 @@ def compare_speed(index: SearchIndex) -> tuple[float, float, float]:
 
 
 def test() -> None:
-    index, sets = SearchIndex(), read_questions()
+    index, sets = build_pipeline().search, read_questions()
     report = [
         "# LangChain and a vector database, next to our own search",
         "",

@@ -1,7 +1,7 @@
 """Measure the answering step on evals/questions.json.
 
-  python evals/eval_answers.py MODEL              all 45 book questions + 10 out-of-book, graphics card
-  python evals/eval_answers.py MODEL --cpu 2      CPU only with 2 cores, every 8th question (timing)
+  python -m evals.eval_answers MODEL              all 45 book questions + 10 out-of-book, graphics card
+  python -m evals.eval_answers MODEL --cpu 2      CPU only with 2 cores, every 8th question (timing)
 
 Scored per answer:
   cites right          the answer cites [n] and passage n is the correct one (same rule as eval_retrieval)
@@ -12,16 +12,11 @@ Every answer is saved to evals/answers/MODEL_DEVICE.jsonl so it can be read by h
 import argparse
 import json
 import statistics
-import sys
 from collections import Counter
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-sys.path.insert(0, str(PROJECT_DIR / "evals"))
-from answer_writer import AnswerWriter  # noqa: E402
-from eval_retrieval import is_correct  # noqa: E402
-from pipeline import AnswerPipeline  # noqa: E402
+from evals.eval_retrieval import is_correct
+from pipeline import build_pipeline
+from shared.config_loader import PROJECT_DIR
 
 SAVED_SOURCE_FIELDS = ("id", "book", "clause", "printed_pages")
 
@@ -59,12 +54,14 @@ def main() -> None:
     if args.cpu:  # a CPU is slow: a spread of questions is enough to time it
         book_questions, out_of_book_questions = book_questions[::8], out_of_book_questions[:1]
 
-    pipeline = AnswerPipeline(writer=AnswerWriter(args.model, args.cpu))
+    pipeline = build_pipeline(args.cpu)
+    pipeline.writer.model = args.model
     pipeline.answer("warm up")  # the first call loads the model; keep load time out of the numbers
 
     results = []
     for test in book_questions:
         result = pipeline.answer(test["q"])
+        result["not_found"] = result["status"] == "not_found"
         result["cites_right"] = any(is_correct(result["sources"][n - 1], test) for n in result["cited"])
         result["in_top5"] = any(is_correct(source, test) for source in result["sources"])
         results.append(result)
@@ -72,6 +69,7 @@ def main() -> None:
         print(f"{mark}{result['timing']['total_s']:5.1f}s  {test['q'][:70]}  [{result['status']}]", flush=True)
     for question in out_of_book_questions:
         result = pipeline.answer(question)
+        result["not_found"] = result["status"] == "not_found"
         result["out_of_book"] = True
         results.append(result)
         mark = "OK " if result["not_found"] else "-- "

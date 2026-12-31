@@ -1,12 +1,8 @@
-"""Misspelt words become words of the books; real ones stay as typed.
+"""Misspelt words become words of the books, and real ones stay as typed.
 
-python tests/test_spelling.py"""
+python -m tests.test_spelling"""
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from spelling import SpellingSuggester  # noqa: E402
+from answering.spelling import SpellingSuggester
 
 texts = ["Snowcem costs less, Snowcem", "snowmelt " * 9, "weight " * 50 + "wight wight", "plaster plaster", "wali"]
 spelling = SpellingSuggester(texts)

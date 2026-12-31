@@ -1,6 +1,6 @@
 """Measure retrieval on evals/questions.json.
 
-  python evals/eval_retrieval.py      (about 2 minutes; writes evals/retrieval_report.md)
+  python -m evals.eval_retrieval      (about 2 minutes; writes evals/retrieval_report.md)
 
 For each question we look at the top 10 results and find the rank of the first correct one
 (right book, right page, contains the key phrase). Reported:
@@ -11,13 +11,10 @@ Five setups are compared, to show what each part of the search adds."""
 
 import json
 import re
-import sys
 from collections import defaultdict
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-from search import SearchIndex  # noqa: E402
+from pipeline import build_pipeline
+from shared.config_loader import PROJECT_DIR
 
 SETUPS = {
     "keyword only": ("keyword",),
@@ -41,10 +38,10 @@ def is_correct(result: dict, test: dict) -> bool:
 
 def main() -> None:
     tests = json.loads((PROJECT_DIR / "evals/questions.json").read_text(encoding="utf-8"))["questions"]
-    index = SearchIndex()
+    search = build_pipeline().search
 
     # 1. the answer key itself must be right: every key phrase must exist on its listed pages
-    all_units = index.all_units()
+    all_units = search.store.get_all()
     broken_keys = [test["q"] for test in tests if not any(is_correct(unit, test) for unit in all_units)]
     assert not broken_keys, f"answer key not found on its pages: {broken_keys}"
 
@@ -54,7 +51,7 @@ def main() -> None:
         is_final = setup.startswith("final")
         ranks_by_style = defaultdict(list)
         for test in tests:
-            results = index.search(test["q"], top_k=5 if is_final else 10, methods=methods, use_seat_rule=is_final)
+            results = search.search(test["q"], top_k=5 if is_final else 10, methods=methods, use_seat_rule=is_final)
             rank = next(
                 (position for position, result in enumerate(results, start=1) if is_correct(result, test)), None
             )

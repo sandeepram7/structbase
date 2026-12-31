@@ -2,7 +2,7 @@
 
 export const byId = id => document.getElementById(id);
 
-// Links given to testers end in ?from=friend, so their questions can be told apart in the audit log.
+// A link can carry a label, as in ?from=demo. It is saved with each question in the audit log.
 // It is remembered for the next visit, and links copied from the page do not carry it.
 const fromLink = new URLSearchParams(location.search).get("from")?.toLowerCase();
 if (/^[a-z0-9-]{1,20}$/.test(fromLink || "")) localStorage.setItem("linkLabel", fromLink);
@@ -77,3 +77,11 @@ export async function copyText(text, button) {
 export const untitledTable = "Table with no title in the book";
 export const passageTitle = passage => passage.title || (passage.type === "table" ? untitledTable : passage.section || "");
 export const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+const SHORT_TEXT = 110;
+
+// The first words of a long text, without cutting one in half
+export function shorten(text) {
+  if (text.length <= SHORT_TEXT) return text;
+  return `${text.slice(0, SHORT_TEXT).replace(/\s+\S*$/, "")} ...`;
+}

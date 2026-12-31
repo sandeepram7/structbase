@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 
-# 1. Docker. Jarvis VMs come with it.
+# 1. Docker must be there already.
 command -v docker >/dev/null || { echo "Docker is missing: install it first (https://get.docker.com)"; exit 1; }
 
 # 2. Ollama on the VM itself, only to download the models into /usr/share/ollama/.ollama/models.

@@ -1,14 +1,9 @@
-"""Self-test of the answer checker. No LLM or index needed.
+"""The number check. No LLM and no index needed.
 
-  python tests/test_checker.py
+python -m tests.test_checker"""
 
-Every case here is a real problem found while building stage 7, so none can quietly come back."""
-
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from checker import check_answer, extract_numbers  # noqa: E402
+from answering.checker import AnswerChecker
+from answering.number_reader import extract_numbers
 
 
 def make_passage(text: str, clause: str = "1.1") -> dict:
@@ -22,6 +17,10 @@ def make_passage(text: str, clause: str = "1.1") -> dict:
         "table_no": None,
         "text": text,
     }
+
+
+def check_answer(question: str, answer: str, passages: list[dict]) -> dict:
+    return AnswerChecker(question, passages).check(answer)
 
 
 def main() -> None:

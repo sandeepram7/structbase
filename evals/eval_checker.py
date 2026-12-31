@@ -1,6 +1,6 @@
 """Run the answer checker over every saved answer (no LLM needed) -> evals/checker_report.md
 
-  python evals/eval_checker.py
+  python -m evals.eval_checker
 
 For each answer it records what the checker decided. The interesting rows are the ones it did not
 pass as verified: each is listed with the flagged number, so a person can judge whether the checker
@@ -8,16 +8,14 @@ was right (a real problem caught) or too strict (a correct answer flagged)."""
 
 import json
 import sqlite3
-import sys
 from collections import Counter
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-from checker import check_answer  # noqa: E402
+from answering.checker import AnswerChecker
+from shared.books import DATABASE_FILE
+from shared.config_loader import PROJECT_DIR
 
 STATUSES = ("verified", "corrected", "unverified", "not_found")
-db = sqlite3.connect(PROJECT_DIR / "index/units.db")
+db = sqlite3.connect(DATABASE_FILE)
 
 
 def load_unit(unit_id: str) -> dict:
@@ -49,7 +47,8 @@ def main() -> None:
         counts = Counter()
         for result in results:
             text = result.get("raw_answer", result["answer"])
-            check = check_answer(result["question"], text, [load_unit(s["id"]) for s in result["sources"]])
+            passages = [load_unit(source["id"]) for source in result["sources"]]
+            check = AnswerChecker(result["question"], passages).check(text)
             counts[check["status"]] += 1
             surprising_not_found = (check["status"] == "not_found") != bool(result.get("out_of_book"))
             if check["status"] in ("corrected", "unverified") or surprising_not_found:

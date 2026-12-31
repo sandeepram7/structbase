@@ -1,6 +1,6 @@
 """Robustness: do search and answers hold up when the same questions are asked in new words?
 
-  python evals/eval_paraphrases.py      (a few minutes on a graphics card) -> evals/paraphrase_report.md
+  python -m evals.eval_paraphrases      (a few minutes on a graphics card) -> evals/paraphrase_report.md
 
 Each rewrite in evals/paraphrases.json is run through the full pipeline (search, LLM, checker) and
 scored three ways, using the original question's answer key and facts:
@@ -11,15 +11,11 @@ The search setup and the seat rule were fixed before these rewrites were written
 tests whether they hold on questions they were not tuned on."""
 
 import json
-import sys
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-sys.path.insert(0, str(PROJECT_DIR / "evals"))
-from eval_correctness import missing_facts  # noqa: E402
-from eval_retrieval import is_correct  # noqa: E402
-from pipeline import AnswerPipeline  # noqa: E402
+from evals.eval_correctness import missing_facts
+from evals.eval_retrieval import is_correct
+from pipeline import build_pipeline
+from shared.config_loader import PROJECT_DIR
 
 
 def main() -> None:
@@ -27,22 +23,21 @@ def main() -> None:
         t["q"]: t for t in json.loads((PROJECT_DIR / "evals/questions.json").read_text(encoding="utf-8"))["questions"]
     }
     rewrites = json.loads((PROJECT_DIR / "evals/paraphrases.json").read_text(encoding="utf-8"))["rewrites"]
-    pipeline = AnswerPipeline()
+    pipeline = build_pipeline()
 
     rows, in_top5, refused, correct, total = [], 0, 0, 0, 0
     for original, questions in rewrites.items():
         test = tests[original]
         for question in questions:
             result = pipeline.answer(question)
+            is_refused = result["status"] == "not_found"
             rank = next((n for n, unit in enumerate(result["sources"], start=1) if is_correct(unit, test)), None)
             missing = missing_facts(result["answer"], test["facts"])
             total += 1
             in_top5 += rank is not None
-            refused += result["not_found"]
-            correct += not missing and not result["not_found"]
-            verdict = (
-                "refused" if result["not_found"] else ("correct" if not missing else f"missing {', '.join(missing)}")
-            )
+            refused += is_refused
+            correct += not missing and not is_refused
+            verdict = "refused" if is_refused else ("correct" if not missing else f"missing {', '.join(missing)}")
             rows.append(f"| {question} | {rank or 'not in top 5'} | {verdict} | {result['answer'][:120]!r} |")
             print(rows[-1], flush=True)
 

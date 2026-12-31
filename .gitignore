@@ -2,26 +2,18 @@
 envs/
 __pycache__/
 
-# The books themselves (Fabrik's material, ~190 MB) and everything derived from them.
-# Rebuild order: ocr_all.py -> parse.py -> search.py build -> table_positions.py (see README).
+# The books, and everything derived from them.
+# Rebuild order: prepare/ocr_all -> parse -> build_index -> table_positions (see README).
 *.pdf
+*.docx
 ocr_out/
 parsed/units.jsonl
 index/
 cache/
 experiments/ocr_comparison/*.png
 
-# Audit records of real questions asked on the site
+# Questions and answers of real use
 logs/
-
-# Fabrik's brief
-RAG+LLM pipeline.docx
-
-# Local notes
-BUILD_GUIDE.md
-THINKING_GUIDE.md
-TESTER_QUESTIONS.md
-read_log.py
 
 # Console output of local runs
 *.log

@@ -1,18 +1,14 @@
 """Rows marked on the scan sit where the table is, in order. Needs parsed/ and index/, no LLM.
 
-python tests/test_table_positions.py"""
+python -m tests.test_table_positions"""
 
 import json
-import sys
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-from evidence import load_table_positions  # noqa: E402
+from shared.books import TABLE_POSITIONS_FILE, UNITS_FILE
 
-with open(PROJECT_DIR / "parsed/units.jsonl", encoding="utf-8") as file:
+with open(UNITS_FILE, encoding="utf-8") as file:
     units = {unit["id"]: unit for unit in map(json.loads, file) if unit["type"] == "table"}
-positions = load_table_positions()
+positions = json.loads(TABLE_POSITIONS_FILE.read_text(encoding="utf-8"))
 
 for table_id, position in positions.items():
     unit = units[table_id]

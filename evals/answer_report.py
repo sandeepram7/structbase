@@ -1,6 +1,6 @@
 """Compare every saved answer run in evals/answers/*.jsonl -> evals/answer_report.md
 
-  python evals/answer_report.py
+  python -m evals.answer_report
 
 Two ways to score a citation:
   strict  the cited passage is the exact one in the answer key (book + page + key phrase)
@@ -9,16 +9,13 @@ Two ways to score a citation:
 
 import json
 import sqlite3
-import sys
-from pathlib import Path
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(PROJECT_DIR))
-sys.path.insert(0, str(PROJECT_DIR / "evals"))
-from checker import is_not_found  # noqa: E402
-from eval_retrieval import normalise  # noqa: E402
+from answering.prompts import NOT_FOUND_REPLY
+from evals.eval_retrieval import normalise
+from shared.books import DATABASE_FILE
+from shared.config_loader import PROJECT_DIR
 
-db = sqlite3.connect(PROJECT_DIR / "index/units.db")
+db = sqlite3.connect(DATABASE_FILE)
 
 
 def unit_text(unit_id: str) -> str:
@@ -49,7 +46,7 @@ def main() -> None:
             results = [json.loads(line) for line in file]
         summary = results.pop()["summary"]
         for result in results:  # re-judge with the current rule, so older runs are scored the same way
-            result["not_found"] = is_not_found(result["answer"], result["cited"])
+            result["not_found"] = NOT_FOUND_REPLY in result["answer"].upper() and not result["cited"]
         in_book = [r for r in results if not r.get("out_of_book")]
         out_of_book = [r for r in results if r.get("out_of_book")]
         refused_in_book = sum(r["not_found"] and r["in_top5"] for r in in_book)

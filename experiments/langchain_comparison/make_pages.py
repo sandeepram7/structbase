@@ -2,7 +2,7 @@
 
   envs/docling/Scripts/python experiments/langchain_comparison/make_pages.py
 
-It reads the same OCR output as parse.py but uses none of our own cutting rules."""
+It reads the same OCR output as prepare/parse.py but uses none of our own cutting rules."""
 
 import json
 from concurrent.futures import ProcessPoolExecutor

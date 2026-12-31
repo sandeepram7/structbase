@@ -1,12 +1,14 @@
-# Style settings for ruff (formatter and linter): uv tool run ruff format . && uv tool run ruff check .
+# Style settings for ruff:  uv tool run ruff format .  and  uv tool run ruff check .
 [tool.ruff]
 line-length = 120
-extend-exclude = ["envs", "experiments"]
+extend-exclude = ["envs", "experiments"]  # experiments are finished one-off tests, kept as they were run
 
 [tool.ruff.lint]
-# pycodestyle, pyflakes (unused imports and names), bugbear, pyupgrade, simplify, naming
-select = ["E", "F", "W", "B", "UP", "SIM", "N"]
+# pycodestyle, pyflakes, import order, bugbear, pyupgrade, simplify, naming
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "N"]
+# SIM110 joins a loop and its conditions into one line, which is harder to read
+ignore = ["SIM110"]
 
 [tool.ruff.lint.per-file-ignores]
-# The LLM prompt is kept word for word: re-wrapping its lines would change the model's answers
-"answer_writer.py" = ["E501"]
+# A prompt is kept word for word: a new line in it can change the model's answers
+"answering/prompts.py" = ["E501"]

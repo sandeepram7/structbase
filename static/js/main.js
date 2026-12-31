@@ -2,7 +2,7 @@
 //   #/   #/answer/ID   #/audit/ID   #/tables/WORDS   #/table/ID
 
 import { byId } from "./common.js";
-import { openConversation } from "./answer.js";
+import { openConversation } from "./chat.js";
 import { openAudit } from "./audit.js";
 import { showViewerOf } from "./scan.js";
 import { findTables, openTable, showTableError } from "./tables.js";
